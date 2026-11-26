@@ -17,16 +17,14 @@ namespace Elmanager.SLE.Editor;
 
 public partial class MainView
 {
-    private bool _lgrListLoadInProgress;
-
-    private IReadOnlyList<LgrDropdownItem>? _loadedLgrItems;
+    private LgrListState _lgrList = new LgrListState.NotLoaded();
 
     private async Task RefreshLgrUi()
     {
         var lgrSourcesChanged = _lgrCache.Configure(Settings.LgrFolder, Settings.DroppedLgrs);
-        if (lgrSourcesChanged)
+        if (lgrSourcesChanged && _lgrList is LgrListState.Loaded)
         {
-            _loadedLgrItems = null;
+            _lgrList = new LgrListState.NotLoaded();
         }
 
         await PreloadCurrentLgr();
@@ -38,7 +36,11 @@ public partial class MainView
         if (showDropdown)
         {
             var levLgr = _controller.Lev.LgrFile.ToLowerInvariant();
-            PopulateLgrBox(_loadedLgrItems ?? [CreateLgrDropdownItem(levLgr)]);
+            PopulateLgrBox(_lgrList switch
+            {
+                LgrListState.Loaded loaded => loaded.Items,
+                LgrListState.NotLoaded or LgrListState.Loading => [CreateLgrDropdownItem(levLgr)]
+            });
         }
     }
 
@@ -174,7 +176,7 @@ public partial class MainView
 
     private void OnLgrPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_loadedLgrItems != null)
+        if (_lgrList is LgrListState.Loaded)
         {
             return;
         }
@@ -190,7 +192,7 @@ public partial class MainView
             (e.Key == Key.F4 && !altPressed) ||
             (e.Key is Key.Down or Key.Up && altPressed) ||
             e.Key is Key.Enter or Key.Space;
-        if (_loadedLgrItems != null || !opensDropDown)
+        if (_lgrList is LgrListState.Loaded || !opensDropDown)
         {
             return;
         }
@@ -201,13 +203,13 @@ public partial class MainView
 
     private async Task LoadLgrListAndOpen()
     {
-        if (_loadedLgrItems != null || _lgrListLoadInProgress)
+        if (_lgrList is not LgrListState.NotLoaded)
         {
             return;
         }
 
-        _lgrListLoadInProgress = true;
-        IReadOnlyList<LgrDropdownItem>? entries = null;
+        _lgrList = new LgrListState.Loading();
+        IReadOnlyList<LgrDropdownItem> entries;
         try
         {
             var loadTask = _lgrCache.ListLgrs();
@@ -217,19 +219,14 @@ public partial class MainView
         }
         catch (Exception ex)
         {
+            _lgrList = new LgrListState.NotLoaded();
             LogException(ex, "Could not load the configured LGR folder.");
-        }
-        finally
-        {
-            _lgrListLoadInProgress = false;
+            return;
         }
 
-        if (entries != null)
-        {
-            _loadedLgrItems = entries;
-            PopulateLgrBox(entries);
-            LgrBox.IsDropDownOpen = true;
-        }
+        _lgrList = new LgrListState.Loaded(entries);
+        PopulateLgrBox(entries);
+        LgrBox.IsDropDownOpen = true;
     }
 
     private async void OnLgrSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -294,5 +291,14 @@ public partial class MainView
         _controller.Lev.LgrFile = name;
         await RefreshLgrUi();
         SetModified(LevModification.GraphicElements);
+    }
+
+    private union LgrListState(LgrListState.NotLoaded, LgrListState.Loading, LgrListState.Loaded)
+    {
+        public record NotLoaded;
+
+        public record Loading;
+
+        public record Loaded(IReadOnlyList<LgrDropdownItem> Items);
     }
 }
