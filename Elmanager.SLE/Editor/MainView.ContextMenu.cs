@@ -141,13 +141,13 @@ public partial class MainView
             CtxSaveShapeMenuItem.IsVisible = !allGrassSelected;
         }
 
-        if (player != null && nearestObjectIndex < 0)
+        if (player != null && nearestObjectIndex < 0 && _playController.ActiveDriver is { } driver)
         {
             CtxGravityUpMenuItem.IsVisible = true;
             CtxGravityDownMenuItem.IsVisible = true;
             CtxGravityLeftMenuItem.IsVisible = true;
             CtxGravityRightMenuItem.IsVisible = true;
-            switch (_playController.Driver!.GravityDirection)
+            switch (driver.GravityDirection)
             {
                 case GravityDirection.Up:
                     UpdateGravityMenu(CtxGravityUpMenuItem);

@@ -1048,12 +1048,11 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
             }
         }
 
-        if (playController.PlayingOrPaused)
+        if (playController.ActiveDriver is { } driver)
         {
             cam.CenterX += jf.X;
             cam.CenterY += jf.Y;
             renderer.SetCamera(cam);
-            var driver = playController.Driver!;
             if (settings.RenderingSettings.ShowObjects && renderer.OpenGlLgr != null)
             {
                 renderer.DrawPlayer(driver.GetState(), playController.RenderOptsLgr, settings.RenderingSettings);
@@ -1086,8 +1085,8 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
                 case HighlightTarget.GraphicElementTarget gt:
                     renderer.DrawGraphicElementFrame(gt.GraphicElement, settings.RenderingSettings, settings.RenderingSettings.HighlightColor);
                     break;
-                case HighlightTarget.PlayerTarget when playController.PlayingOrPaused:
-                    renderer.DrawPoint(playController.Driver!.Body.Location, settings.RenderingSettings.HighlightColor);
+                case HighlightTarget.PlayerTarget when playController.ActiveDriver is { } highlightedDriver:
+                    renderer.DrawPoint(highlightedDriver.Body.Location, settings.RenderingSettings.HighlightColor);
                     break;
             }
         }

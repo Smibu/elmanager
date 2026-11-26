@@ -263,9 +263,10 @@ public class SelectionTool : ToolBase, IEditorTool
                 };
                 handleHit();
 
-                if (hit is not null && LevEditor.PlayController.PlayerSelection == VectorMark.Selected)
+                if (hit is not null && LevEditor.PlayController.PlayerSelection == VectorMark.Selected &&
+                    LevEditor.PlayController.ActiveDriver is { } selectedDriver)
                 {
-                    LevEditor.PlayController.CurrentBodyPart = LevEditor.PlayController.Driver!.GetBody();
+                    LevEditor.PlayController.CurrentBodyPart = selectedDriver.GetBody();
                 }
 
                 LevEditor.UpdateSelectionInfo();
@@ -345,7 +346,7 @@ public class SelectionTool : ToolBase, IEditorTool
             if (LevEditor.PlayController.CurrentBodyPart is { })
             {
                 LevEditor.PlayController.CurrentBodyPart.Position += delta;
-                LevEditor.PlayController.ShouldRestartAfterResuming = false;
+                LevEditor.PlayController.CancelRestartOnResume();
             }
 
             Vector.MarkDefault = VectorMark.None;
@@ -516,9 +517,9 @@ public class SelectionTool : ToolBase, IEditorTool
                     }
             }
 
-            if (LevEditor.PlayController.PlayingOrPaused)
+            if (LevEditor.PlayController.ActiveDriver is { } driver)
             {
-                var x = LevEditor.PlayController.Driver!.Body.Location;
+                var x = driver.Body.Location;
                 x.Mark = LevEditor.PlayController.PlayerSelection;
                 if (selectionPoly is null)
                 {

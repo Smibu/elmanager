@@ -17,9 +17,24 @@ namespace Elmanager.LevelEditor.Playing;
 public class PlayController
 {
     private readonly IGameLoopRunner _loopRunner;
-    private Engine? _engine;
+    private PlaySession _session = new PlaySession.Stopped(null);
     private bool PlayingStopRequested { get; set; }
     private bool PlayingRestartRequested { get; set; }
+
+    private union PlaySession(PlaySession.Stopped, PlaySession.Playing, PlaySession.Paused)
+    {
+        public record Stopped(Driver? LastDriver);
+
+        public record Playing(Ride Ride);
+
+        public record Paused(Ride Ride, bool RestartOnResume);
+    }
+
+    private sealed class Ride(Engine engine, Driver driver)
+    {
+        public Engine Engine { get; } = engine;
+        public Driver Driver { get; set; } = driver;
+    }
 
     public PlayController(IGameLoopRunner loopRunner)
     {
@@ -38,46 +53,68 @@ public class PlayController
 
     private void SetInvulnerability()
     {
-        if (_engine != null)
+        if (ActiveRide is { } ride)
         {
-            _engine.Invulnerable = _settings.DyingBehavior == DyingBehavior.BeInvulnerable ||
-                                   CurrentBodyPart is not null;
+            ride.Engine.Invulnerable = _settings.DyingBehavior == DyingBehavior.BeInvulnerable ||
+                                       CurrentBodyPart is not null;
         }
     }
 
-    public bool PlayingOrPaused => Playing || PlayState == PlayState.Paused;
+    public bool PlayingOrPaused => _session is not PlaySession.Stopped;
 
-    public bool Playing => PlayState == PlayState.Playing;
+    public bool Playing => _session is PlaySession.Playing;
 
-    public PlayState PlayState
+    public void Pause()
     {
-        get => _playState;
-        set
+        if (_session is PlaySession.Playing playing)
         {
-            _playState = value;
-            if (value != PlayState.Playing)
-            {
-                _timer.Stop();
-            }
-            else
-            {
-                Debug.Assert(Driver != null, nameof(Driver) + " != null");
-                if (Driver.Condition == DriverCondition.Dead && ShouldRestartAfterResuming)
-                {
-                    PlayingRestartRequested = true;
-                }
-                else
-                {
-                    Driver.Condition = DriverCondition.Alive;
-                    _timer.Start();
-                }
-            }
+            SetPaused(playing.Ride, false);
         }
     }
+
+    public void Resume()
+    {
+        if (_session is not PlaySession.Paused paused)
+        {
+            return;
+        }
+
+        _session = new PlaySession.Playing(paused.Ride);
+        var driver = paused.Ride.Driver;
+        if (driver.Condition == DriverCondition.Dead && paused.RestartOnResume)
+        {
+            PlayingRestartRequested = true;
+        }
+        else
+        {
+            driver.Condition = DriverCondition.Alive;
+            _timer.Start();
+        }
+    }
+
+    public void CancelRestartOnResume()
+    {
+        if (_session is PlaySession.Paused { RestartOnResume: true } paused)
+        {
+            _session = paused with { RestartOnResume = false };
+        }
+    }
+
+    private void SetPaused(Ride ride, bool restartOnResume)
+    {
+        _session = new PlaySession.Paused(ride, restartOnResume);
+        _timer.Stop();
+    }
+
+    private Ride? ActiveRide => _session switch
+    {
+        PlaySession.Stopped => null,
+        PlaySession.Playing playing => playing.Ride,
+        PlaySession.Paused paused => paused.Ride
+    };
 
     private readonly InputKeys _keys = new();
     public bool FollowDriver { get; set; }
-    public bool ShouldRestartAfterResuming { get; set; }
     public (int, int)? ResetViewPortRequested { get; set; }
     private TaggedBodyPart? _currentBodyPart;
     private PlaySettings _settings = new();
@@ -86,7 +123,6 @@ public class PlayController
     private VectorMark _playerSelection;
     public readonly PlayerRenderOpts RenderOptsLgr = new(Color.Black, true, true, false);
     public readonly PlayerRenderOpts RenderOptsFrame = new(Color.Black, true, false, false);
-    private PlayState _playState;
     private Driver? _savedDriverState;
     private SaveLoadRequest _saveLoadRequest = SaveLoadRequest.None;
 
@@ -97,13 +133,18 @@ public class PlayController
         Load,
     }
 
-    public Driver? Driver { get; private set; }
+    public Driver? Driver => _session switch
+    {
+        PlaySession.Stopped stopped => stopped.LastDriver,
+        PlaySession.Playing playing => playing.Ride.Driver,
+        PlaySession.Paused paused => paused.Ride.Driver
+    };
+
+    public Driver? ActiveDriver => ActiveRide?.Driver;
 
     public TaggedBodyPart? GetNearestDriverBodyPart(Vector p, double limit) =>
-        PlayingOrPaused
-            ? Driver?.BodyParts().OrderBy(bp => bp.Position.Dist(p)).FirstOrDefault(bp =>
-                bp.Position.Dist(p) < Math.Max(OpenGlLgr.ObjectRadius, limit))
-            : null;
+        ActiveDriver?.BodyParts().OrderBy(bp => bp.Position.Dist(p)).FirstOrDefault(bp =>
+            bp.Position.Dist(p) < Math.Max(OpenGlLgr.ObjectRadius, limit));
 
     public VectorMark PlayerSelection
     {
@@ -129,18 +170,18 @@ public class PlayController
         }
     }
 
-    public bool Paused => PlayState == PlayState.Paused;
+    public bool Paused => _session is PlaySession.Paused;
 
     public void UpdateGravity(AppleType apple)
     {
-        if (Driver is null)
+        if (ActiveDriver is not { } driver)
         {
             return;
         }
 
-        Driver.GravityDirection = apple switch
+        driver.GravityDirection = apple switch
         {
-            AppleType.Normal => Driver.GravityDirection,
+            AppleType.Normal => driver.GravityDirection,
             AppleType.GravityUp => GravityDirection.Up,
             AppleType.GravityDown => GravityDirection.Down,
             AppleType.GravityLeft => GravityDirection.Left,
@@ -178,16 +219,13 @@ public class PlayController
 
     public void UpdateEngine(Level lev)
     {
-        _engine?.InitPolysAndObjects(lev.Polygons, lev.Objects, new ElmaEdgeTree());
-        if (Paused)
-        {
-            ShouldRestartAfterResuming = false;
-        }
+        ActiveRide?.Engine.InitPolysAndObjects(lev.Polygons, lev.Objects, new ElmaEdgeTree());
+        CancelRestartOnResume();
     }
 
     public void NotifyDeletedApples(HashSet<int> deletedApples)
     {
-        Driver?.TakenApples.RemoveWhere(deletedApples.Contains);
+        ActiveDriver?.TakenApples.RemoveWhere(deletedApples.Contains);
     }
 
     public event Action? PlayingPaused;
@@ -231,16 +269,16 @@ public class PlayController
     private async Task BeginLoopImpl(Level lev, ElmaRenderer renderer,
         ZoomController zoomCtrl, Action? render, Action<HashSet<int>> updateFadedObjects)
     {
-        _engine = new Engine(lev.Polygons, lev.Objects, new ElmaEdgeTree());
-        SetInvulnerability();
-        Driver = _engine.InitDriver();
+        var engine = new Engine(lev.Polygons, lev.Objects, new ElmaEdgeTree());
+        var ride = new Ride(engine, engine.InitDriver());
         var maxPhysStep = new ElmaTime(0.0055);
         var rec = new RideRecorder();
         _timer.Reset();
-        PlayState = PlayState.Playing;
+        _session = new PlaySession.Playing(ride);
+        SetInvulnerability();
+        _timer.Start();
         PlayingStopRequested = false;
         PlayingRestartRequested = false;
-        ShouldRestartAfterResuming = false;
         FollowDriver = Settings.FollowDriverOption == FollowDriverOption.WhenPressingKey;
         PlayerSelection = VectorMark.None;
         var rnd = new Random();
@@ -250,8 +288,8 @@ public class PlayController
 
         void RestartPlaying()
         {
-            Driver = _engine.InitDriver();
-            updateFadedObjects(Driver.TakenApples);
+            ride.Driver = engine.InitDriver();
+            updateFadedObjects(ride.Driver.TakenApples);
             physElapsed = 0.0;
             _timer.Restart();
         }
@@ -272,11 +310,11 @@ public class PlayController
 
                 try
                 {
-                    _engine.NextFrame(Driver, _keys, rec, step);
+                    engine.NextFrame(ride.Driver, _keys, rec, step);
                 }
                 catch (IndexOutOfRangeException)
                 {
-                    Driver.OutOfBounds = true;
+                    ride.Driver.OutOfBounds = true;
                     break;
                 }
 
@@ -291,10 +329,10 @@ public class PlayController
 
             if (CurrentBodyPart != null)
             {
-                Driver.SetPosition(CurrentBodyPart, Paused);
+                ride.Driver.SetPosition(CurrentBodyPart, Paused);
             }
 
-            if (Driver.Condition == DriverCondition.Finished)
+            if (ride.Driver.Condition == DriverCondition.Finished)
             {
                 PlayingStopRequested = true;
             }
@@ -305,17 +343,16 @@ public class PlayController
                 RestartPlaying();
             }
 
-            if (Driver.Bugged || Driver.Condition == DriverCondition.Dead)
+            if (ride.Driver.Bugged || ride.Driver.Condition == DriverCondition.Dead)
             {
                 if (_savedDriverState is null)
                 {
                     switch (Settings.DyingBehavior)
                     {
-                        case DyingBehavior.PausePlaying when !Driver.Bugged:
+                        case DyingBehavior.PausePlaying when !ride.Driver.Bugged:
                             if (!Paused)
                             {
-                                ShouldRestartAfterResuming = true;
-                                PlayState = PlayState.Paused;
+                                SetPaused(ride, true);
                                 PlayingPaused?.Invoke();
                             }
 
@@ -323,7 +360,7 @@ public class PlayController
                         case DyingBehavior.RestartPlaying:
                             RestartPlaying();
                             break;
-                        case DyingBehavior.BeInvulnerable when !Driver.Bugged:
+                        case DyingBehavior.BeInvulnerable when !ride.Driver.Bugged:
                             // Should be unreachable.
                             break;
                         default:
@@ -337,29 +374,29 @@ public class PlayController
                 }
             }
 
-            if (Driver.TakenApples.Count != lastTakenApplesCount)
+            if (ride.Driver.TakenApples.Count != lastTakenApplesCount)
             {
-                updateFadedObjects(Driver.TakenApples);
-                lastTakenApplesCount = Driver.TakenApples.Count;
+                updateFadedObjects(ride.Driver.TakenApples);
+                lastTakenApplesCount = ride.Driver.TakenApples.Count;
             }
 
             switch (_saveLoadRequest)
             {
                 case SaveLoadRequest.Save:
-                    _savedDriverState = Driver.Clone();
+                    _savedDriverState = ride.Driver.Clone();
                     _saveLoadRequest = SaveLoadRequest.None;
                     break;
                 case SaveLoadRequest.Load when _savedDriverState is not null:
-                    Driver = _savedDriverState.Clone();
-                    updateFadedObjects(Driver.TakenApples);
+                    ride.Driver = _savedDriverState.Clone();
+                    updateFadedObjects(ride.Driver.TakenApples);
                     _saveLoadRequest = SaveLoadRequest.None;
                     break;
             }
 
             if (FollowDriver)
             {
-                zoomCtrl.CenterX = Driver.Body.Location.X;
-                zoomCtrl.CenterY = Driver.Body.Location.Y;
+                zoomCtrl.CenterX = ride.Driver.Body.Location.X;
+                zoomCtrl.CenterY = ride.Driver.Body.Location.Y;
             }
 
             render?.Invoke();
@@ -373,8 +410,8 @@ public class PlayController
         finally
         {
             updateFadedObjects([]);
-            PlayState = PlayState.Stopped;
-            _engine = null;
+            _session = new PlaySession.Stopped(ride.Driver);
+            _timer.Stop();
             PlayingStopRequested = false;
             PlayingRestartRequested = false;
         }

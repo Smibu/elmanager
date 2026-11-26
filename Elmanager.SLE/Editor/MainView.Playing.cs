@@ -45,14 +45,14 @@ public partial class MainView
     {
         if (_playController.Paused)
         {
-            _playController.PlayState = PlayState.Playing;
+            _playController.Resume();
             SetPlayingUi();
             return;
         }
 
         if (_playController.Playing)
         {
-            _playController.PlayState = PlayState.Paused;
+            _playController.Pause();
             SetPausedUi();
             return;
         }
