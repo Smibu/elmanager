@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Elmanager.Geometry;
 using Elmanager.Lev;
@@ -7,10 +6,10 @@ namespace Elmanager.LevelEditor.Tools;
 
 public class PipeSpec
 {
-    public PipeSpec(Polygon pipeline, double radius, PipeMode mode, double appleDistance, int appleAmount)
+    public PipeSpec(Polygon pipeline, double radius, ApplePlacement applePlacement)
     {
         Pipeline = pipeline;
-        (Pipe, Apples) = UpdatePipe(radius, mode, appleDistance, appleAmount);
+        (Pipe, Apples) = UpdatePipe(radius, applePlacement);
     }
 
     public List<LevObject> Apples { get; }
@@ -47,7 +46,16 @@ public class PipeSpec
         return apples;
     }
 
-    private (Polygon p, List<LevObject> apples) UpdatePipe(double pipeRadius, PipeMode pipeMode, double appleDistance, int appleAmount)
+    private List<LevObject> CalculateApplesByAmount(int amount)
+    {
+        double pipelineLength = 0.0;
+        for (int i = 0; i <= Pipeline.Vertices.Count - 2; i++)
+            pipelineLength += (Pipeline[i + 1] - Pipeline[i]).Length;
+        pipelineLength += 0.1;
+        return CalculateApples(pipelineLength / (amount + 1));
+    }
+
+    private (Polygon p, List<LevObject> apples) UpdatePipe(double pipeRadius, ApplePlacement applePlacement)
     {
         var pipeLine = Pipeline;
         Polygon p = new Polygon();
@@ -69,25 +77,12 @@ public class PipeSpec
             p.Add(point);
         }
 
-        List<LevObject> apples;
-        switch (pipeMode)
+        var apples = applePlacement switch
         {
-            case PipeMode.ApplesDistance:
-                apples = CalculateApples(appleDistance);
-                break;
-            case PipeMode.ApplesAmount:
-                double pipelineLength = 0.0;
-                for (int i = 0; i <= pipeLine.Vertices.Count - 2; i++)
-                    pipelineLength += (pipeLine[i + 1] - pipeLine[i]).Length;
-                pipelineLength += 0.1;
-                apples = CalculateApples(pipelineLength / (appleAmount + 1));
-                break;
-            case PipeMode.NoApples:
-                apples = new List<LevObject>();
-                break;
-            default:
-                throw new ArgumentException();
-        }
+            ApplePlacement.None => new List<LevObject>(),
+            ApplePlacement.ByDistance(var distance) => CalculateApples(distance),
+            ApplePlacement.ByAmount(var amount) => CalculateApplesByAmount(amount)
+        };
 
         return (p, apples);
     }

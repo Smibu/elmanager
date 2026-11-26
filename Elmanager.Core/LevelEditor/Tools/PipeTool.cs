@@ -9,12 +9,12 @@ namespace Elmanager.LevelEditor.Tools;
 public class PipeTool : ToolBase, IEditorTool
 {
     private const double AppleDistanceStep = 0.25;
-    private PipeMode _pipeMode = PipeMode.NoApples;
+    private ApplePlacement _apples = new ApplePlacement.None();
     private double _pipeRadius = 1.0;
     private const double PipeStep = 0.02;
     private PipeSpec? _pipeSpec;
-    private int _appleAmount = 20;
-    private double _appleDistance = 3.0;
+    private ApplePlacement.ByAmount _applesByAmount = new(20);
+    private ApplePlacement.ByDistance _applesByDistance = new(3.0);
 
     public PipeTool(ILevelEditor editor)
         : base(editor)
@@ -63,20 +63,7 @@ public class PipeTool : ToolBase, IEditorTool
                 goto case EditorKeyUtils.Increase;
             case EditorKeyUtils.Increase:
                 if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                {
-                    switch (_pipeMode)
-                    {
-                        case PipeMode.NoApples:
-                            break;
-
-                        case PipeMode.ApplesDistance:
-                            _appleDistance += AppleDistanceStep;
-                            break;
-                        case PipeMode.ApplesAmount:
-                            _appleAmount++;
-                            break;
-                    }
-                }
+                    AdjustApples(1);
                 else
                     _pipeRadius += radiusStep;
 
@@ -86,30 +73,16 @@ public class PipeTool : ToolBase, IEditorTool
                 goto case EditorKeyUtils.Decrease;
             case EditorKeyUtils.Decrease:
                 if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                {
-                    switch (_pipeMode)
-                    {
-                        case PipeMode.NoApples:
-                            break;
-
-                        case PipeMode.ApplesDistance:
-                            if (_appleDistance > AppleDistanceStep) _appleDistance -= AppleDistanceStep;
-                            break;
-                        case PipeMode.ApplesAmount:
-                            if (_appleAmount > 1) _appleAmount--;
-                            break;
-                    }
-                }
+                    AdjustApples(-1);
                 else if (_pipeRadius > radiusStep) _pipeRadius -= radiusStep;
 
                 break;
             case EditorKey.Space:
-                _pipeMode = _pipeMode switch
+                _apples = _apples switch
                 {
-                    PipeMode.NoApples => PipeMode.ApplesDistance,
-                    PipeMode.ApplesDistance => PipeMode.ApplesAmount,
-                    PipeMode.ApplesAmount => PipeMode.NoApples,
-                    _ => _pipeMode
+                    ApplePlacement.None => _applesByDistance,
+                    ApplePlacement.ByDistance => _applesByAmount,
+                    ApplePlacement.ByAmount => new ApplePlacement.None()
                 };
 
                 break;
@@ -120,10 +93,23 @@ public class PipeTool : ToolBase, IEditorTool
         return LevVisualChange.Ground | LevVisualChange.Apples;
     }
 
+    private void AdjustApples(int steps)
+    {
+        switch (_apples)
+        {
+            case ApplePlacement.ByDistance(var distance) when distance + steps * AppleDistanceStep > 0:
+                _apples = _applesByDistance = new ApplePlacement.ByDistance(distance + steps * AppleDistanceStep);
+                break;
+            case ApplePlacement.ByAmount(var amount) when amount + steps > 0:
+                _apples = _applesByAmount = new ApplePlacement.ByAmount(amount + steps);
+                break;
+        }
+    }
+
     private void UpdatePipeSpec()
     {
         if (_pipeSpec is { })
-            _pipeSpec = new PipeSpec(_pipeSpec.Pipeline, _pipeRadius, _pipeMode, _appleDistance, _appleAmount);
+            _pipeSpec = new PipeSpec(_pipeSpec.Pipeline, _pipeRadius, _apples);
     }
 
     public LevVisualChange MouseDown(EditorMouseEventArgs mouseData)
@@ -138,7 +124,7 @@ public class PipeTool : ToolBase, IEditorTool
                     var pipeline = new Polygon();
                     pipeline.Add(CurrentPos);
                     pipeline.Add(CurrentPos);
-                    _pipeSpec = new PipeSpec(pipeline, _pipeRadius, _pipeMode, _appleDistance, _appleAmount);
+                    _pipeSpec = new PipeSpec(pipeline, _pipeRadius, _apples);
                 }
 
                 break;
@@ -192,18 +178,13 @@ public class PipeTool : ToolBase, IEditorTool
     public string GetHelp()
     {
         var text = "LMouse: create pipe; Space: change mode (";
-        switch (_pipeMode)
+        text += _apples switch
         {
-            case PipeMode.NoApples:
-                text += "no apples)";
-                break;
-            case PipeMode.ApplesDistance:
-                text += $"variable distance); Ctrl + +/-: adjust distance ({_appleDistance:F2})";
-                break;
-            case PipeMode.ApplesAmount:
-                text += $"variable apples); Ctrl + +/-: adjust amount ({_appleAmount})";
-                break;
-        }
+            ApplePlacement.None => "no apples)",
+            ApplePlacement.ByDistance(var distance) =>
+                $"variable distance); Ctrl + +/-: adjust distance ({distance:F2})",
+            ApplePlacement.ByAmount(var amount) => $"variable apples); Ctrl + +/-: adjust amount ({amount})"
+        };
 
         text += $"; +/- or Pg Up/Down: adjust pipe radius ({_pipeRadius:F2})";
         return text;
