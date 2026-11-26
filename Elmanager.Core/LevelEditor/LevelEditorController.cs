@@ -934,6 +934,14 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
             var distance = sel.Distance ?? curr.Distance;
             var position = curr.Position;
 
+            GraphicElement TextureFromNames(string textureName, string maskName) =>
+                openGlLgr.DrawableImages.GetValueOrDefault(textureName.ToLower()) is
+                { Type: Lgr.ImageType.Texture } texture &&
+                openGlLgr.DrawableImages.GetValueOrDefault(maskName.ToLower()) is
+                { Type: Lgr.ImageType.Mask } mask
+                    ? GraphicElement.Text(clipping, distance, position, texture, mask)
+                    : GraphicElement.MissingText(textureName, maskName, clipping, distance, position);
+
             return sel.Kind switch
             {
                 ImageSelection.MixedSelection => curr with { Distance = distance, Clipping = clipping },
@@ -943,19 +951,24 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
                     position,
                     openGlLgr.DrawableImageFromLgrImage(txt),
                     openGlLgr.DrawableImageFromLgrImage(mask)),
-                ImageSelection.TextureSelectionMultipleMasks(var txt) when
-                    curr.Kind is GraphicElement.Texture t =>
-                    GraphicElement.Text(clipping, distance, position, openGlLgr.DrawableImageFromLgrImage(txt), t.MaskInfo),
-                ImageSelection.TextureSelectionMultipleMasks(var txt) when curr.Kind is GraphicElement.Picture
-                    =>
-                    GraphicElement.Text(clipping, distance, position, openGlLgr.DrawableImageFromLgrImage(txt),
-                        openGlLgr.DrawableImageFromLgrImage(openGlLgr.CurrentLgr.LgrImages.Values.First(i => i.Type == Lgr.ImageType.Mask))),
-                ImageSelection.TextureSelectionMultipleTextures(var mask) when
-                    curr.Kind is GraphicElement.Texture t => GraphicElement.Text(clipping,
-                        distance, position, t.TextureInfo, openGlLgr.DrawableImageFromLgrImage(mask)),
-                ImageSelection.TextureSelectionMultipleTextures when
-                    curr.Kind is GraphicElement.Picture => curr with { Distance = distance, Clipping = clipping },
-                _ => throw new ArgumentOutOfRangeException(nameof(sel))
+                ImageSelection.TextureSelectionMultipleMasks(var txt) => curr.Kind switch
+                {
+                    GraphicElement.Texture t => GraphicElement.Text(clipping, distance, position,
+                        openGlLgr.DrawableImageFromLgrImage(txt), t.MaskInfo),
+                    GraphicElement.MissingTexture t => TextureFromNames(txt.Name, t.MaskName),
+                    GraphicElement.Picture or GraphicElement.MissingPicture => GraphicElement.Text(clipping,
+                        distance, position, openGlLgr.DrawableImageFromLgrImage(txt),
+                        openGlLgr.DrawableImageFromLgrImage(
+                            openGlLgr.CurrentLgr.LgrImages.Values.First(i => i.Type == Lgr.ImageType.Mask)))
+                },
+                ImageSelection.TextureSelectionMultipleTextures(var mask) => curr.Kind switch
+                {
+                    GraphicElement.Texture t => GraphicElement.Text(clipping, distance, position, t.TextureInfo,
+                        openGlLgr.DrawableImageFromLgrImage(mask)),
+                    GraphicElement.MissingTexture t => TextureFromNames(t.TextureName, mask.Name),
+                    GraphicElement.Picture or GraphicElement.MissingPicture =>
+                        curr with { Distance = distance, Clipping = clipping }
+                }
             };
         }).ToList();
     }
