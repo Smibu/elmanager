@@ -25,6 +25,16 @@ public partial class MainView
             return;
         }
 
+        _playController.FollowDriver = false;
+        UpdateContextMenu();
+
+        e.Cancel = !EditorContextMenu.Items
+            .OfType<MenuItem>()
+            .Any(item => item.IsVisible);
+    }
+
+    private void UpdateContextMenu()
+    {
         var p = _lastMouseCoords;
         _contextMenuClickPosition = p;
 
@@ -35,7 +45,6 @@ public partial class MainView
         var nearestObjectIndex = hitTester.GetNearestObjectIndex(p);
         var nearestPictureIndex = hitTester.GetNearestPictureIndex(p);
         var player = _playController.GetNearestDriverBodyPart(p, hitTester.CaptureRadiusScaled);
-        _playController.FollowDriver = false;
 
         CtxCopyMenuItem.IsVisible = false;
         CtxDeleteMenuItem.IsVisible = false;
@@ -163,10 +172,6 @@ public partial class MainView
                     break;
             }
         }
-
-        e.Cancel = !EditorContextMenu.Items
-            .OfType<MenuItem>()
-            .Any(item => item.IsVisible);
     }
 
     private void UpdateGravityMenu(MenuItem chosen)

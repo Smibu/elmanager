@@ -4,6 +4,7 @@ using Avalonia.Platform.Storage;
 using Elmanager.LevelEditor;
 using Elmanager.LevelEditor.Playing;
 using Elmanager.SLE.Platform;
+using Elmanager.SLE.Shortcuts;
 
 namespace Elmanager.SLE.Dialogs.Settings;
 
@@ -278,8 +279,9 @@ internal static class SettingCatalog
                     "Toggle fullscreen on play/stop",
                     () => playing.ToggleFullscreen,
                     value => playing.ToggleFullscreen = value,
-                    "Regardless of this option, you can use F11 to toggle fullscreen.")
-            ])
+                    "Regardless of this option, you can use the \"Toggle fullscreen\" shortcut.")
+            ]),
+            new ShortcutsCategoryViewModel(new ShortcutMap(settings.Shortcuts), onChanged)
         ];
     }
 }

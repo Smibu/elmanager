@@ -177,40 +177,38 @@ public class CustomShapeTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs e)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        switch (e.KeyCode)
+        switch (action)
         {
-            case EditorKey.D0:
+            case ToolAction.ShapeResetTransformations:
                 _scalingFactor = 1.0;
                 _rotationAngle = 0.0;
                 _selectedMirrorOption = ShapeMirrorOption.None;
                 _anchor = PlacementAnchor.Center;
                 break;
-            case EditorKey.D1:
+            case ToolAction.ShapeAnchorCenter:
                 _anchor = PlacementAnchor.Center;
                 break;
-            case EditorKey.D2:
+            case ToolAction.ShapeAnchorTopLeft:
                 _anchor = PlacementAnchor.TopLeft;
                 break;
-            case EditorKey.D3:
+            case ToolAction.ShapeAnchorTopRight:
                 _anchor = PlacementAnchor.TopRight;
                 break;
-            case EditorKey.D4:
+            case ToolAction.ShapeAnchorBottomLeft:
                 _anchor = PlacementAnchor.BottomLeft;
                 break;
-            case EditorKey.D5:
+            case ToolAction.ShapeAnchorBottomRight:
                 _anchor = PlacementAnchor.BottomRight;
                 break;
-            case EditorKey.OemPlus:
-            case EditorKey.Add:
+            case ToolAction.ShapeIncreaseScale:
                 _scalingFactor += 0.1;
                 break;
-            case EditorKey.OemMinus:
-            case EditorKey.Subtract:
+            case ToolAction.ShapeDecreaseScale:
                 _scalingFactor = Math.Max(0.1, _scalingFactor - 0.1);
                 break;
-            case EditorKey.D6:
+            case ToolAction.ShapeChangeMirroring:
                 _selectedMirrorOption = _selectedMirrorOption switch
                 {
                     ShapeMirrorOption.None => ShapeMirrorOption.Horizontal,
@@ -220,13 +218,13 @@ public class CustomShapeTool : ToolBase, IEditorTool
                     _ => ShapeMirrorOption.None
                 };
                 break;
-            case EditorKey.D7:
+            case ToolAction.ShapeRotateLeft:
                 _rotationAngle -= 5.0; // Rotate left by 5 degrees
                 break;
-            case EditorKey.D8:
+            case ToolAction.ShapeResetRotation:
                 _rotationAngle = 0.0; // Reset rotation
                 break;
-            case EditorKey.D9:
+            case ToolAction.ShapeRotateRight:
                 _rotationAngle += 5.0; // Rotate right by 5 degrees
                 break;
         }
@@ -234,8 +232,6 @@ public class CustomShapeTool : ToolBase, IEditorTool
         ApplyTransformations(CurrentPos);
         return LevVisualChange.All;
     }
-
-    public void KeyUp(EditorKeyEventArgs e) { }
 
     private Vector GetAnchorPosition(Level level) =>
         _anchor switch
@@ -304,14 +300,21 @@ public class CustomShapeTool : ToolBase, IEditorTool
     }
 
     public string GetHelp() =>
-        "LMouse: insert new shape; RMouse: select new shape; " +
-        "1-5: change placement anchor; " +
-        "+/-: adjust scaling factor; " +
-        "0: reset all transformations; " +
-        "6: toggle mirroring (None, Horizontal, Vertical, Both); " +
-        "7: rotate left; " +
-        "8: reset rotation; " +
-        "9: rotate right";
+        JoinHelp(
+            "LMouse: insert new shape",
+            "RMouse: select new shape",
+            ActionHelp("change placement anchor",
+                ToolAction.ShapeAnchorCenter,
+                ToolAction.ShapeAnchorTopLeft,
+                ToolAction.ShapeAnchorTopRight,
+                ToolAction.ShapeAnchorBottomLeft,
+                ToolAction.ShapeAnchorBottomRight),
+            ActionHelp("adjust scaling factor", ToolAction.ShapeIncreaseScale, ToolAction.ShapeDecreaseScale),
+            ActionHelp("reset all transformations", ToolAction.ShapeResetTransformations),
+            ActionHelp("toggle mirroring (None, Horizontal, Vertical, Both)", ToolAction.ShapeChangeMirroring),
+            ActionHelp("rotate left", ToolAction.ShapeRotateLeft),
+            ActionHelp("reset rotation", ToolAction.ShapeResetRotation),
+            ActionHelp("rotate right", ToolAction.ShapeRotateRight));
 
     public override bool Busy => _dialogOpen;
 }

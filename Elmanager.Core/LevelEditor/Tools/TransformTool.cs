@@ -143,9 +143,9 @@ public class TransformTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        if (key.KeyCode == EditorKey.Space)
+        if (action == ToolAction.TransformFinish)
         {
             LevEditor.ChangeToSelectionTool();
         }
@@ -285,7 +285,10 @@ public class TransformTool : ToolBase, IEditorTool
     }
 
     public string GetHelp() =>
-        "Space: done; Left Ctrl: rotate only; Left Shift: resize only";
+        JoinHelp(
+            ActionHelp("done", ToolAction.TransformFinish),
+            "Left Ctrl: rotate only",
+            "Left Shift: resize only");
 
     private void EndTransforming()
     {

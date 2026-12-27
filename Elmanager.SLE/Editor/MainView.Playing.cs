@@ -135,7 +135,7 @@ public partial class MainView
     {
         PlayIconImage.IsVisible = false;
         PauseIconImage.IsVisible = true;
-        ToolTip.SetTip(PlayButton, "Pause");
+        SetToolTip(PlayButton, "Pause");
         StopButton.IsEnabled = true;
     }
 
@@ -143,7 +143,7 @@ public partial class MainView
     {
         PlayIconImage.IsVisible = true;
         PauseIconImage.IsVisible = false;
-        ToolTip.SetTip(PlayButton, "Play");
+        SetToolTip(PlayButton, "Play");
         StopButton.IsEnabled = true;
     }
 

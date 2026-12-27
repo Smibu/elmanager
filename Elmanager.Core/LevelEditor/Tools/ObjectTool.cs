@@ -32,11 +32,11 @@ public class ObjectTool : ToolBase, IEditorTool
             { new(CurrentPos, _currentObjectType, AppleType.Normal) })
         : TransientElements.Empty;
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        switch (key.KeyCode)
+        switch (action)
         {
-            case EditorKey.Space:
+            case ToolAction.ObjectChangeType:
                 _currentObjectType = _currentObjectType switch
                 {
                     ObjectType.Apple => ObjectType.Killer,
@@ -46,32 +46,8 @@ public class ObjectTool : ToolBase, IEditorTool
                 };
 
                 break;
-            case EditorKey.D1:
-                _animNum = 1;
-                break;
-            case EditorKey.D2:
-                _animNum = 2;
-                break;
-            case EditorKey.D3:
-                _animNum = 3;
-                break;
-            case EditorKey.D4:
-                _animNum = 4;
-                break;
-            case EditorKey.D5:
-                _animNum = 5;
-                break;
-            case EditorKey.D6:
-                _animNum = 6;
-                break;
-            case EditorKey.D7:
-                _animNum = 7;
-                break;
-            case EditorKey.D8:
-                _animNum = 8;
-                break;
-            case EditorKey.D9:
-                _animNum = 9;
+            case >= ToolAction.ObjectAppleAnimation1 and <= ToolAction.ObjectAppleAnimation9:
+                _animNum = action - ToolAction.ObjectAppleAnimation1 + 1;
                 break;
         }
 
@@ -121,7 +97,9 @@ public class ObjectTool : ToolBase, IEditorTool
             ObjectType.Flower => "flower",
             _ => throw new Exception()
         };
-        return $"LMouse: insert new object; Space: change object type ({objName})";
+        return JoinHelp(
+            "LMouse: insert new object",
+            ActionHelp($"change object type ({objName})", ToolAction.ObjectChangeType));
     }
 
     public override bool Busy => false;

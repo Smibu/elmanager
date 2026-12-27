@@ -31,26 +31,26 @@ public class PictureTool : ToolBase, IEditorTool
 
     public LevVisualChange InActivate() => LevVisualChange.GraphicElements;
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        switch (key.KeyCode)
+        switch (action)
         {
-            case EditorKey.Space:
+            case ToolAction.PictureSelectElement:
                 _ = OpenDialogAndRedraw();
                 break;
-            case EditorKey.D1:
+            case ToolAction.PictureAnchorCenter:
                 _anchor = PlacementAnchor.Center;
                 break;
-            case EditorKey.D2:
+            case ToolAction.PictureAnchorTopLeft:
                 _anchor = PlacementAnchor.TopLeft;
                 break;
-            case EditorKey.D3:
+            case ToolAction.PictureAnchorTopRight:
                 _anchor = PlacementAnchor.TopRight;
                 break;
-            case EditorKey.D4:
+            case ToolAction.PictureAnchorBottomLeft:
                 _anchor = PlacementAnchor.BottomLeft;
                 break;
-            case EditorKey.D5:
+            case ToolAction.PictureAnchorBottomRight:
                 _anchor = PlacementAnchor.BottomRight;
                 break;
         }
@@ -115,7 +115,15 @@ public class PictureTool : ToolBase, IEditorTool
     }
 
     public string GetHelp() =>
-        "LMouse: insert new element; RMouse: select element type; 1-5: change placement anchor.";
+        JoinHelp(
+            "LMouse: insert new element",
+            "RMouse: select element type",
+            ActionHelp("change placement anchor.",
+                ToolAction.PictureAnchorCenter,
+                ToolAction.PictureAnchorTopLeft,
+                ToolAction.PictureAnchorTopRight,
+                ToolAction.PictureAnchorBottomLeft,
+                ToolAction.PictureAnchorBottomRight));
 
     private async Task OpenDialogAndRedraw()
     {

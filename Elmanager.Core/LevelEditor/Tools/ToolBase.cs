@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Elmanager.Geometry;
 using Elmanager.Lev;
 using Elmanager.LevelEditor.Input;
@@ -230,6 +232,22 @@ public abstract class ToolBase : IEditorToolBase
 
     public double CaptureRadiusScaled =>
         2 * ZoomCtrl.ZoomLevel * LevEditor.Settings.CaptureRadius / Renderer.LogicalViewportHeight;
+
+    protected string? ActionHelp(string description, params ToolAction[] actions)
+    {
+        var shortcuts = actions.Select(LevEditor.GetShortcutText).OfType<string>().ToList();
+        return shortcuts.Count > 0 ? $"{JoinShortcuts(shortcuts)}: {description}" : null;
+    }
+
+    private static string JoinShortcuts(List<string> shortcuts)
+    {
+        var isDigitRange = shortcuts.Count > 2 &&
+                           shortcuts.All(s => s.Length == 1 && char.IsAsciiDigit(s[0])) &&
+                           shortcuts.Zip(shortcuts.Skip(1)).All(pair => pair.Second[0] - pair.First[0] == 1);
+        return isDigitRange ? $"{shortcuts[0]}-{shortcuts[^1]}" : string.Join("/", shortcuts);
+    }
+
+    protected static string JoinHelp(params string?[] parts) => string.Join("; ", parts.OfType<string>());
 
     protected void ResetHighlight()
     {

@@ -8,7 +8,7 @@ public interface IEditorTool : IEditorToolBase
 {
     LevVisualChange MouseDown(EditorMouseEventArgs mouseData);
     void MouseUp();
-    LevVisualChange KeyDown(EditorKeyEventArgs key);
+    LevVisualChange PerformAction(ToolAction action) => LevVisualChange.Nothing;
     LevVisualChange MouseMove(Vector p);
     LevVisualChange MouseOutOfEditor();
 

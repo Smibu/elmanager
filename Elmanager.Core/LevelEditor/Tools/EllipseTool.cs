@@ -61,16 +61,16 @@ public class EllipseTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
         if (!CreatingEllipse) return LevVisualChange.Nothing;
-        switch (key.KeyCode)
+        switch (action)
         {
-            case EditorKeyUtils.Increase:
+            case ToolAction.EllipseIncreaseSides:
                 _ellipseSteps++;
                 UpdateEllipse();
                 break;
-            case EditorKeyUtils.Decrease:
+            case ToolAction.EllipseDecreaseSides:
                 if (_ellipseSteps > 3)
                 {
                     _ellipseSteps--;
@@ -132,7 +132,10 @@ public class EllipseTool : ToolBase, IEditorTool
 
     public string GetHelp() =>
         CreatingEllipse
-            ? $"+/-: adjust number of sides ({_ellipseSteps}); RMouse: cancel."
+            ? JoinHelp(
+                ActionHelp($"adjust number of sides ({_ellipseSteps})",
+                    ToolAction.EllipseIncreaseSides, ToolAction.EllipseDecreaseSides),
+                "RMouse: cancel.")
             : "LMouse: select center point of the ellipse.";
 
     private void UpdateEllipse()

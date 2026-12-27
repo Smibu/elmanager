@@ -49,8 +49,6 @@ internal class TextTool : ToolBase, IEditorTool
     {
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key) => LevVisualChange.Nothing;
-
     public LevVisualChange MouseMove(Vector p)
     {
         CurrentPos = p;

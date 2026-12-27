@@ -3,9 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using Avalonia.Input;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Elmanager.LevelEditor.Input;
+using Elmanager.SLE.Platform;
 using DrawingColor = System.Drawing.Color;
 
 namespace Elmanager.SLE.Dialogs.Settings;
@@ -151,42 +153,56 @@ internal sealed class ChoiceSettingViewModel(
     public IReadOnlyList<string> Options { get; } = options;
 }
 
+internal interface IKeyCaptureViewModel
+{
+    bool IsCapturing { get; }
+    void BeginCapture();
+    void CancelCapture();
+    void Capture(Key key, KeyModifiers modifiers);
+}
+
 internal sealed class KeySettingViewModel(
     string name,
     Func<EditorKey> getValue,
     Action<EditorKey> setValue,
     Action onChanged)
-    : ValidationSettingViewModel(name, nameof(DisplayValue))
+    : ValidationSettingViewModel(name, nameof(DisplayValue)), IKeyCaptureViewModel
 {
-    private bool _isCapturing;
     private EditorKey _value = getValue();
 
-    public string DisplayValue => _isCapturing
+    public bool IsCapturing { get; private set; }
+
+    public string DisplayValue => IsCapturing
         ? "Press a key or ESC to cancel"
         : _value.ToString();
 
     public void BeginCapture()
     {
-        _isCapturing = true;
+        IsCapturing = true;
         SetValidationError(null);
         OnPropertyChanged(nameof(DisplayValue));
     }
 
     public void CancelCapture()
     {
-        _isCapturing = false;
+        IsCapturing = false;
         SetValidationError(null);
         OnPropertyChanged(nameof(DisplayValue));
     }
 
-    public void RejectKey() => SetValidationError("This key cannot be used as a playing key.");
-
-    public void Capture(EditorKey value)
+    public void Capture(Key key, KeyModifiers modifiers)
     {
+        var value = AvaloniaKeyboardState.FromAvaloniaKey(key);
+        if (value == EditorKey.None)
+        {
+            SetValidationError("This key cannot be used as a playing key.");
+            return;
+        }
+
         var changed = _value != value;
         setValue(value);
         _value = value;
-        _isCapturing = false;
+        IsCapturing = false;
         SetValidationError(null);
         OnPropertyChanged(nameof(DisplayValue));
 

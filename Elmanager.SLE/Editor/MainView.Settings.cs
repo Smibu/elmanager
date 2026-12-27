@@ -174,6 +174,7 @@ public partial class MainView
         }
 
         _playController.Settings = Settings.PlayingSettings;
+        ApplyShortcuts();
         await Settings.Save();
     }
 

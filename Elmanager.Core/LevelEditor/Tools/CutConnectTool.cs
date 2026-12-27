@@ -35,11 +35,6 @@ public class CutConnectTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
-    {
-        return LevVisualChange.Nothing;
-    }
-
     public LevVisualChange MouseDown(EditorMouseEventArgs mouseData)
     {
         switch (mouseData.Button)

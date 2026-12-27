@@ -56,39 +56,15 @@ public class SelectionTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        switch (key.KeyCode)
+        switch (action)
         {
-            case EditorKey.Space:
+            case ToolAction.SelectionTransform:
                 LevEditor.TransformMenuItemClick();
                 break;
-            case EditorKey.D1:
-                UpdateAnimNumbers(1);
-                break;
-            case EditorKey.D2:
-                UpdateAnimNumbers(2);
-                break;
-            case EditorKey.D3:
-                UpdateAnimNumbers(3);
-                break;
-            case EditorKey.D4:
-                UpdateAnimNumbers(4);
-                break;
-            case EditorKey.D5:
-                UpdateAnimNumbers(5);
-                break;
-            case EditorKey.D6:
-                UpdateAnimNumbers(6);
-                break;
-            case EditorKey.D7:
-                UpdateAnimNumbers(7);
-                break;
-            case EditorKey.D8:
-                UpdateAnimNumbers(8);
-                break;
-            case EditorKey.D9:
-                UpdateAnimNumbers(9);
+            case >= ToolAction.SelectionAppleAnimation1 and <= ToolAction.SelectionAppleAnimation9:
+                UpdateAnimNumbers(action - ToolAction.SelectionAppleAnimation1 + 1);
                 break;
         }
 

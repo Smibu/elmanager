@@ -1,10 +1,10 @@
 using System;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using CommunityToolkit.Mvvm.Input;
 using Elmanager.LevelEditor;
 using Elmanager.LevelEditor.Input;
 using Elmanager.SLE.Platform;
+using Elmanager.SLE.Shortcuts;
 
 namespace Elmanager.SLE.Editor;
 
@@ -13,70 +13,6 @@ public partial class MainView
     private readonly AvaloniaKeyboardState _keyboardState = new();
 
     IKeyboardState ILevelEditor.KeyboardState => _keyboardState;
-
-    private void RegisterHotkeys()
-    {
-        var cmd = PlatformHotkeys.Command;
-        AddHotkey(new KeyGesture(Key.N, cmd), OnNewClick);
-        AddHotkey(new KeyGesture(Key.O, cmd), OnOpenClick);
-        AddHotkey(new KeyGesture(Key.S, cmd), OnSaveClick);
-        AddHotkey(new KeyGesture(Key.P, cmd), OnSaveAsPictureClick);
-        AddHotkey(new KeyGesture(Key.G, cmd), OnQuickGrassClick);
-        AddHotkey(new KeyGesture(Key.D, cmd), OnDeleteAllGrassClick);
-        AddHotkey(new KeyGesture(Key.Z, cmd), OnUndoClick);
-        AddHotkey(PlatformHotkeys.Redo, OnRedoClick);
-        AddHotkey(new KeyGesture(Key.F2), () => _ = NavigateLevel(true));
-        AddHotkey(new KeyGesture(Key.F3), () => _ = NavigateLevel(false));
-        AddHotkey(new KeyGesture(Key.F4), OnLevelPropertiesClick);
-        AddHotkey(new KeyGesture(Key.F5), OnZoomFillClick);
-        AddHotkey(new KeyGesture(Key.F6), OnCheckTopologyClick);
-        AddHotkey(new KeyGesture(Key.F7), OnSettingsClick);
-        AddHotkey(new KeyGesture(Key.F9), OnFixSelfIntClick);
-        AddHotkey(new KeyGesture(Key.F11), ToggleFullscreen);
-        AddHotkey(new KeyGesture(Key.Escape), ExitFullscreen, () => _fullscreenController.IsFullscreen);
-        AddHotkey(new KeyGesture(Key.C, cmd | KeyModifiers.Shift), OnCopyClick);
-        AddHotkey(new KeyGesture(Key.M, cmd), OnMirrorHClick);
-        AddHotkey(new KeyGesture(Key.M, cmd | KeyModifiers.Shift), OnMirrorVClick);
-
-        var notInTitleBox = () => !TitleBox.IsFocused;
-        AddHotkey(new KeyGesture(Key.S), () => ActivateTool(SelectButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.V), () => ActivateTool(VertexButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.D), () => ActivateTool(DrawButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.O), () => ActivateTool(ObjectButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.P), () => ActivateTool(PipeButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.E), () => ActivateTool(EllipseButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.L), () => ActivateTool(PolyOpButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.F), () => ActivateTool(FrameButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.M), () => ActivateTool(SmoothenButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.C), () => ActivateTool(CutConnectButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.A), () => ActivateTool(AutoGrassButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.I), () => ActivateTool(PictureButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.T), () => ActivateTool(TextButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.H), () => ActivateTool(CustomShapeButton), notInTitleBox);
-        AddHotkey(new KeyGesture(Key.A, cmd), OnSelectAllClick, notInTitleBox);
-        AddHotkey(new KeyGesture(Key.C, cmd), OnCopyClick, notInTitleBox);
-        AddHotkey(new KeyGesture(Key.V, cmd), OnImportLevelsClick, notInTitleBox);
-        AddHotkey(new KeyGesture(Key.Delete), OnDeleteSelectedClick, notInTitleBox);
-        AddHotkey(new KeyGesture(Key.OemComma), OnUnionClick, notInTitleBox);
-        AddHotkey(new KeyGesture(Key.OemPeriod), OnDifferenceClick, notInTitleBox);
-        AddHotkey(new KeyGesture(Key.Oem2), OnSymDiffClick, notInTitleBox);
-        AddHotkey(new KeyGesture(Key.Oem5), OnTexturizeClick, notInTitleBox);
-    }
-
-    private void AddHotkey(KeyGesture gesture, EventHandler<RoutedEventArgs> handler,
-        Func<bool>? extraCanExecute = null)
-        => AddHotkey(gesture, () => handler(this, new RoutedEventArgs()), extraCanExecute);
-
-    private void AddHotkey(KeyGesture gesture, Action action, Func<bool>? extraCanExecute = null) =>
-        KeyBindings.Add(new KeyBinding
-        {
-            Gesture = gesture,
-            Command = new RelayCommand(
-                action,
-                () => !RootDialogHost.IsOpen &&
-                      (!_playController.Playing || !_playController.Settings.DisableShortcuts) &&
-                      (extraCanExecute?.Invoke() ?? true))
-        });
 
     private void OnLostFocus(object? sender, RoutedEventArgs e)
     {
@@ -123,9 +59,10 @@ public partial class MainView
 
         _playController.UpdateInputKeys(_keyboardState);
 
-        if (e.Key == Key.Enter)
+        if (FindFocusSensitiveCommand(e.Key, e.KeyModifiers) is
+        { } command and (EditorCommand.PlayPause or EditorCommand.StopPlaying))
         {
-            OnPlayClick(sender, new RoutedEventArgs());
+            ExecuteCommand(command);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -163,12 +100,6 @@ public partial class MainView
         if (!_playController.PlayingOrPaused)
         {
             _keyboardState.OnKeyDown(e.Key);
-            if (e.Key == Key.Enter && !TitleBox.IsFocused)
-            {
-                OnPlayClick(sender, new RoutedEventArgs());
-                e.Handled = true;
-                return;
-            }
         }
 
         if (e.Handled)
@@ -176,15 +107,22 @@ public partial class MainView
             return;
         }
 
-        var editorKey = AvaloniaKeyboardState.FromAvaloniaKey(e.Key);
-        if (editorKey == EditorKey.None)
+        if (!IsEditingTextWith(e.Key, e.KeyModifiers))
         {
-            return;
+            if (FindFocusSensitiveCommand(e.Key, e.KeyModifiers) is { } command && CanExecuteShortcut(command))
+            {
+                ExecuteCommand(command);
+                e.Handled = true;
+                return;
+            }
+
+            if (_shortcuts.FindToolAction(_currentTool.GetType(), e.Key, e.KeyModifiers) is { } action)
+            {
+                SetPendingModification(_currentTool.PerformAction(action));
+                UpdateToolHelp();
+            }
         }
 
-        var mod = _currentTool.KeyDown(new EditorKeyEventArgs(editorKey));
-        SetPendingModification(mod);
-        UpdateToolHelp();
         RedrawScene();
     }
 }

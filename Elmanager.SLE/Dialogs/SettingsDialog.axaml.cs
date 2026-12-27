@@ -8,9 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaDialogs.Views;
 using Elmanager.LevelEditor;
-using Elmanager.LevelEditor.Input;
 using Elmanager.SLE.Dialogs.Settings;
-using Elmanager.SLE.Platform;
 
 namespace Elmanager.SLE.Dialogs;
 
@@ -19,7 +17,7 @@ internal partial class SettingsDialog : BaseDialog<bool>
     private readonly Action _onChanged;
     private readonly Func<LevelEditorSettings> _resetSettings;
     private readonly IStorageProvider _storageProvider;
-    private KeySettingViewModel? _capturedKeySetting;
+    private IKeyCaptureViewModel? _capturedKeySetting;
     private SettingsDialogViewModel _viewModel = null!;
 
     public SettingsDialog(
@@ -51,9 +49,9 @@ internal partial class SettingsDialog : BaseDialog<bool>
     private void KeySettingButton_Click(object? sender, RoutedEventArgs e)
     {
         CancelKeyCapture();
-        if (sender is not Button { DataContext: KeySettingViewModel setting } button)
+        if (sender is not Button { DataContext: IKeyCaptureViewModel setting } button)
         {
-            throw new InvalidOperationException("Playing key button has an invalid data context.");
+            throw new InvalidOperationException("Key button has an invalid data context.");
         }
 
         _capturedKeySetting = setting;
@@ -61,9 +59,17 @@ internal partial class SettingsDialog : BaseDialog<bool>
         button.Focus();
     }
 
+    private void KeySettingButton_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && ReferenceEquals(button.DataContext, _capturedKeySetting))
+        {
+            CancelKeyCapture();
+        }
+    }
+
     private void OnDialogKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_capturedKeySetting is not { } setting)
+        if (_capturedKeySetting is not { IsCapturing: true } setting)
         {
             return;
         }
@@ -75,16 +81,7 @@ internal partial class SettingsDialog : BaseDialog<bool>
             return;
         }
 
-        var editorKey = AvaloniaKeyboardState.FromAvaloniaKey(e.Key);
-        if (editorKey == EditorKey.None)
-        {
-            setting.RejectKey();
-            e.Handled = true;
-            return;
-        }
-
-        setting.Capture(editorKey);
-        _capturedKeySetting = null;
+        setting.Capture(e.Key, e.KeyModifiers);
         e.Handled = true;
     }
 

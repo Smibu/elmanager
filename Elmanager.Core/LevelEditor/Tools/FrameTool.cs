@@ -35,7 +35,11 @@ public class FrameTool : ToolBase, IEditorTool
 
     public string GetHelp() =>
         Framing
-            ? $"LMouse: create frame; +/-: adjust width; Space: change type ({_frameType}); RMouse: cancel."
+            ? JoinHelp(
+                "LMouse: create frame",
+                ActionHelp("adjust width", ToolAction.FrameIncreaseWidth, ToolAction.FrameDecreaseWidth),
+                ActionHelp($"change type ({_frameType})", ToolAction.FrameChangeType),
+                "RMouse: cancel.")
             : "LMouse: select polygon to frame.";
 
     public void ExtraRendering()
@@ -60,22 +64,22 @@ public class FrameTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
         if (_frame is null) return LevVisualChange.Nothing;
-        switch (key.KeyCode)
+        switch (action)
         {
-            case EditorKeyUtils.Increase:
+            case ToolAction.FrameIncreaseWidth:
                 _frameRadius += 0.05;
                 break;
-            case EditorKeyUtils.Decrease:
+            case ToolAction.FrameDecreaseWidth:
                 if (_frameRadius > 0.05)
                 {
                     _frameRadius -= 0.05;
                 }
 
                 break;
-            case EditorKey.Space:
+            case ToolAction.FrameChangeType:
                 _frameType = _frameType switch
                 {
                     FrameType.Normal => FrameType.Inward,

@@ -12,6 +12,7 @@ public class PipeTool : ToolBase, IEditorTool
     private ApplePlacement _apples = new ApplePlacement.None();
     private double _pipeRadius = 1.0;
     private const double PipeStep = 0.02;
+    private const double PipeStepFast = PipeStep * 10;
     private PipeSpec? _pipeSpec;
     private ApplePlacement.ByAmount _applesByAmount = new(20);
     private ApplePlacement.ByDistance _applesByDistance = new(3.0);
@@ -53,31 +54,29 @@ public class PipeTool : ToolBase, IEditorTool
         return LevVisualChange.Ground | LevVisualChange.Apples;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        double radiusStep = PipeStep;
-        switch (key.KeyCode)
+        switch (action)
         {
-            case EditorKeyUtils.IncreaseBig:
-                radiusStep *= 10;
-                goto case EditorKeyUtils.Increase;
-            case EditorKeyUtils.Increase:
-                if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                    AdjustApples(1);
-                else
-                    _pipeRadius += radiusStep;
-
+            case ToolAction.PipeIncreaseRadius:
+                _pipeRadius += PipeStep;
                 break;
-            case EditorKeyUtils.DecreaseBig:
-                radiusStep *= 10;
-                goto case EditorKeyUtils.Decrease;
-            case EditorKeyUtils.Decrease:
-                if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                    AdjustApples(-1);
-                else if (_pipeRadius > radiusStep) _pipeRadius -= radiusStep;
-
+            case ToolAction.PipeIncreaseRadiusFast:
+                _pipeRadius += PipeStepFast;
                 break;
-            case EditorKey.Space:
+            case ToolAction.PipeDecreaseRadius:
+                DecreaseRadius(PipeStep);
+                break;
+            case ToolAction.PipeDecreaseRadiusFast:
+                DecreaseRadius(PipeStepFast);
+                break;
+            case ToolAction.PipeIncreaseApples:
+                AdjustApples(1);
+                break;
+            case ToolAction.PipeDecreaseApples:
+                AdjustApples(-1);
+                break;
+            case ToolAction.PipeChangeAppleMode:
                 _apples = _apples switch
                 {
                     ApplePlacement.None => _applesByDistance,
@@ -91,6 +90,14 @@ public class PipeTool : ToolBase, IEditorTool
         UpdatePipeSpec();
 
         return LevVisualChange.Ground | LevVisualChange.Apples;
+    }
+
+    private void DecreaseRadius(double step)
+    {
+        if (_pipeRadius > step)
+        {
+            _pipeRadius -= step;
+        }
     }
 
     private void AdjustApples(int steps)
@@ -175,20 +182,27 @@ public class PipeTool : ToolBase, IEditorTool
     {
     }
 
-    public string GetHelp()
-    {
-        var text = "LMouse: create pipe; Space: change mode (";
-        text += _apples switch
-        {
-            ApplePlacement.None => "no apples)",
-            ApplePlacement.ByDistance(var distance) =>
-                $"variable distance); Ctrl + +/-: adjust distance ({distance:F2})",
-            ApplePlacement.ByAmount(var amount) => $"variable apples); Ctrl + +/-: adjust amount ({amount})"
-        };
-
-        text += $"; +/- or Pg Up/Down: adjust pipe radius ({_pipeRadius:F2})";
-        return text;
-    }
+    public string GetHelp() =>
+        JoinHelp(
+            "LMouse: create pipe",
+            ActionHelp($"change mode ({_apples switch
+            {
+                ApplePlacement.None => "no apples",
+                ApplePlacement.ByDistance => "variable distance",
+                ApplePlacement.ByAmount => "variable apples"
+            }})", ToolAction.PipeChangeAppleMode),
+            _apples switch
+            {
+                ApplePlacement.None => null,
+                ApplePlacement.ByDistance(var distance) => ActionHelp($"adjust distance ({distance:F2})",
+                    ToolAction.PipeIncreaseApples, ToolAction.PipeDecreaseApples),
+                ApplePlacement.ByAmount(var amount) => ActionHelp($"adjust amount ({amount})",
+                    ToolAction.PipeIncreaseApples, ToolAction.PipeDecreaseApples)
+            },
+            ActionHelp($"adjust pipe radius ({_pipeRadius:F2})",
+                ToolAction.PipeIncreaseRadius, ToolAction.PipeDecreaseRadius),
+            ActionHelp("adjust pipe radius quickly",
+                ToolAction.PipeIncreaseRadiusFast, ToolAction.PipeDecreaseRadiusFast));
 
     public override bool Busy => CreatingPipe;
 }

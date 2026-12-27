@@ -120,6 +120,7 @@
           <Button Classes="setting-editor"
                   Content="{Binding DisplayValue}"
                   Click="KeySettingButton_Click"
+                  LostFocus="KeySettingButton_LostFocus"
                   HorizontalAlignment="Left"
                   MinWidth="170"
                   ToolTip.Tip="{Binding HelpText}"
@@ -170,6 +171,73 @@
                      ToolTip.ShowDelay="0" />
       </Grid>
     </DataTemplate>
+
+    <DataTemplate DataType="{x:Type settings:ShortcutGroupViewModel}"
+                  x:DataType="settings:ShortcutGroupViewModel">
+      <TextBlock Text="{Binding Name}"
+                 FontSize="15"
+                 FontWeight="Bold"
+                 Margin="0,12,0,4" />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type settings:ShortcutSettingViewModel}"
+                  x:DataType="settings:ShortcutSettingViewModel">
+      <Grid ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="4" Margin="0,2">
+        <TextBlock Text="{Binding Name}"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
+        <DataValidationErrors x:Name="ShortcutValidation"
+                              Grid.Column="1"
+                              DataValidationErrors.Errors="{Binding ValidationErrors}"
+                              Owner="{Binding #ShortcutValidation}">
+          <Button Content="{Binding DisplayValue}"
+                  Click="KeySettingButton_Click"
+                  LostFocus="KeySettingButton_LostFocus"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" />
+        </DataValidationErrors>
+        <Button Grid.Column="2"
+                Content="Clear"
+                Command="{Binding ClearCommand}"
+                VerticalAlignment="Top" />
+        <Button Grid.Column="3"
+                Content="Reset"
+                Command="{Binding ResetCommand}"
+                ToolTip.Tip="Restore the default shortcut"
+                VerticalAlignment="Top" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type settings:ShortcutsCategoryViewModel}"
+                  x:DataType="settings:ShortcutsCategoryViewModel">
+      <Grid RowDefinitions="Auto,*" RowSpacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,24,0">
+          <TextBox Text="{Binding SearchText}" PlaceholderText="Search by action or shortcut" />
+          <Button Grid.Column="1" Content="Reset all shortcuts" Command="{Binding ResetAllCommand}" />
+        </Grid>
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      Padding="0,0,24,0"
+                      HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type settings:SettingsCategoryViewModel}"
+                  x:DataType="settings:SettingsCategoryViewModel">
+      <ScrollViewer VerticalScrollBarVisibility="Auto"
+                    Padding="0,0,24,0"
+                    HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Settings}" />
+      </ScrollViewer>
+    </DataTemplate>
   </UserControl.DataTemplates>
 
   <Grid Margin="8" RowDefinitions="Auto,*,Auto" RowSpacing="8">
@@ -185,15 +253,6 @@
           <TextBlock Text="{Binding Name}" />
         </DataTemplate>
       </TabControl.ItemTemplate>
-      <TabControl.ContentTemplate>
-        <DataTemplate x:DataType="settings:SettingsCategoryViewModel">
-          <ScrollViewer VerticalScrollBarVisibility="Auto"
-                        Padding="0,0,24,0"
-                        HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Settings}" />
-          </ScrollViewer>
-        </DataTemplate>
-      </TabControl.ContentTemplate>
     </TabControl>
     <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
       <Button x:Name="ResetAllSettingsButton"

@@ -24,6 +24,7 @@ using Elmanager.SLE.Dialogs;
 using Elmanager.SLE.Editor.Tools;
 using Elmanager.SLE.LgrUtil;
 using Elmanager.SLE.Platform;
+using Elmanager.SLE.Shortcuts;
 using SleEditorTools = Elmanager.SLE.Editor.Tools.EditorTools;
 using Vector = Elmanager.Geometry.Vector;
 
@@ -71,6 +72,7 @@ public partial class MainView : UserControl, ILevelEditor
         AddHandler(KeyDownEvent, OnPlayingKeyDown, RoutingStrategies.Tunnel, true);
         AddHandler(KeyUpEvent, OnPlayingKeyUp, RoutingStrategies.Tunnel, true);
         Settings = LevelEditorSettings.Load();
+        _shortcuts = new ShortcutMap(Settings.Shortcuts);
         ApplyToolbarIconSize();
         _lgrCache = new BookmarkLgrCache(() => Top.StorageProvider);
         _cursorManager = new AvaloniaCursorManager(this, () => RootDialogHost.IsOpen);
@@ -167,7 +169,7 @@ public partial class MainView : UserControl, ILevelEditor
     private async void Control_OnLoaded(object? sender, RoutedEventArgs e)
     {
         Focus();
-        RegisterHotkeys();
+        ApplyShortcuts();
         await TryRestoreLastLevel();
         RevealViewportAfterNextRender();
         await ShowBrowserWarningIfNeeded();
@@ -368,7 +370,10 @@ public partial class MainView : UserControl, ILevelEditor
         RedrawScene();
     }
 
-    private void OnCopyClick(object? sender, RoutedEventArgs e) => _controller.CopySelected(_zoomCtrl);
+    private void OnCopyClick(object? sender, RoutedEventArgs e) =>
+        _controller.CopySelected(_zoomCtrl, _keyboardState.IsKeyDown(ModifierKey.LeftShift));
+
+    private void OnCopyAndSnapClick(object? sender, RoutedEventArgs e) => _controller.CopySelected(_zoomCtrl, true);
 
     private async void OnSaveShapeClick(object? sender, RoutedEventArgs e) => await _tools.CustomShapeTool.SaveShape();
 

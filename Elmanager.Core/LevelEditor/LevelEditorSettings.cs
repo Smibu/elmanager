@@ -114,6 +114,8 @@ public partial class LevelEditorSettings
     public LevSaveState SaveState { get; set; }
     [JsonPropertyName("NonChromiumWarningShown")]
     public bool NonChromiumWarningShown { get; set; }
+    [JsonPropertyName("Shortcuts")]
+    public Dictionary<string, string> Shortcuts { get; set => field = value ?? []; } = [];
 
     public static LevelEditorSettings Load()
     {

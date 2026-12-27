@@ -31,6 +31,7 @@ public interface ILevelEditor
     void RedrawScene();
     void ChangeToSelectionTool();
     void TransformMenuItemClick();
+    string? GetShortcutText(ToolAction action);
 
     IPictureDialogService PictureDialogService { get; }
     ICustomShapeService CustomShapeService { get; }

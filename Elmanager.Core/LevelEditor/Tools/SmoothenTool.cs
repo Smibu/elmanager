@@ -49,89 +49,56 @@ public class SmoothenTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        if (Smoothing is { })
+        if (Smoothing is null)
         {
-            switch (key.KeyCode)
+            if (action is ToolAction.SmoothenSelected or ToolAction.UnsmoothenSelected)
             {
-                case EditorKeyUtils.Increase:
-                    if (!_unsmooth)
-                    {
-                        if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                        {
-                            if (_smoothVertexOffset < 100)
-                                _smoothVertexOffset += 1;
-                        }
-                        else
-                        {
-                            _smoothSteps++;
-                        }
-                    }
-                    else
-                    {
-                        if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                        {
-                            if (_unsmoothAngle < 180)
-                                _unsmoothAngle += 2;
-                        }
-                        else
-                        {
-                            if (_unsmoothLength < 20)
-                                _unsmoothLength += 0.1;
-                        }
-                    }
-
-                    break;
-                case EditorKeyUtils.Decrease:
-                    if (!_unsmooth)
-                    {
-                        if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                        {
-                            if (_smoothVertexOffset > 50)
-                                _smoothVertexOffset -= 1;
-                        }
-                        else
-                        {
-                            if (_smoothSteps > 2)
-                                _smoothSteps--;
-                        }
-                    }
-                    else
-                    {
-                        if (Keyboard.IsKeyDown(ModifierKey.LeftCtrl))
-                        {
-                            if (_unsmoothAngle > 0)
-                                _unsmoothAngle -= 2;
-                        }
-                        else
-                        {
-                            if (_unsmoothLength > 0.1)
-                                _unsmoothLength -= 0.1;
-                        }
-                    }
-
-                    break;
+                Smoothing = SmoothState.All;
+                _unsmooth = action == ToolAction.UnsmoothenSelected;
+                UpdatePolygonSmooth();
             }
 
-            UpdatePolygonSmooth();
+            return LevVisualChange.Nothing;
         }
-        else
+
+        switch (action)
         {
-            switch (key.KeyCode)
-            {
-                case EditorKey.Space:
-                    if (Smoothing is null)
-                    {
-                        Smoothing = SmoothState.All;
-                        _unsmooth = Keyboard.IsKeyDown(ModifierKey.LeftCtrl);
-                        UpdatePolygonSmooth();
-                    }
-
-                    break;
-            }
+            case ToolAction.SmoothenIncreasePrimary when _unsmooth:
+                if (_unsmoothLength < 20)
+                    _unsmoothLength += 0.1;
+                break;
+            case ToolAction.SmoothenIncreasePrimary:
+                _smoothSteps++;
+                break;
+            case ToolAction.SmoothenDecreasePrimary when _unsmooth:
+                if (_unsmoothLength > 0.1)
+                    _unsmoothLength -= 0.1;
+                break;
+            case ToolAction.SmoothenDecreasePrimary:
+                if (_smoothSteps > 2)
+                    _smoothSteps--;
+                break;
+            case ToolAction.SmoothenIncreaseSecondary when _unsmooth:
+                if (_unsmoothAngle < 180)
+                    _unsmoothAngle += 2;
+                break;
+            case ToolAction.SmoothenIncreaseSecondary:
+                if (_smoothVertexOffset < 100)
+                    _smoothVertexOffset += 1;
+                break;
+            case ToolAction.SmoothenDecreaseSecondary when _unsmooth:
+                if (_unsmoothAngle > 0)
+                    _unsmoothAngle -= 2;
+                break;
+            case ToolAction.SmoothenDecreaseSecondary:
+                if (_smoothVertexOffset > 50)
+                    _smoothVertexOffset -= 1;
+                break;
         }
 
+        UpdatePolygonSmooth();
         return LevVisualChange.Nothing;
     }
 
@@ -207,22 +174,26 @@ public class SmoothenTool : ToolBase, IEditorTool
 
     public string GetHelp()
     {
-        if (Smoothing is { })
+        if (Smoothing is null)
         {
-            var text = "LMouse: apply; (Ctrl) + +/-: adjust parameters";
-            if (!_unsmooth)
-                text += " (" + _smoothSteps + ", " +
-                                            (_smoothVertexOffset / 100.0).ToString("F2") +
-                                            ")";
-            else
-                text += " (" + _unsmoothLength.ToString("F2") + ", " +
-                                            _unsmoothAngle.ToString("F2") + ")";
-
-            text += "; RMouse: cancel.";
-            return text;
+            return JoinHelp(
+                "LMouse: smooth a polygon",
+                "Ctrl + LMouse: unsmooth a polygon",
+                ActionHelp("smooth selected", ToolAction.SmoothenSelected),
+                ActionHelp("unsmooth selected", ToolAction.UnsmoothenSelected));
         }
-        else
-            return "LMouse: smooth a polygon; Space: smooth selected. Hold Ctrl to unsmooth.";
+
+        return JoinHelp(
+            "LMouse: apply",
+            ActionHelp(
+                _unsmooth ? $"adjust length ({_unsmoothLength:F2})" : $"adjust steps ({_smoothSteps})",
+                ToolAction.SmoothenIncreasePrimary, ToolAction.SmoothenDecreasePrimary),
+            ActionHelp(
+                _unsmooth
+                    ? $"adjust angle ({_unsmoothAngle:F2})"
+                    : $"adjust vertex offset ({_smoothVertexOffset / 100.0:F2})",
+                ToolAction.SmoothenIncreaseSecondary, ToolAction.SmoothenDecreaseSecondary),
+            "RMouse: cancel.");
     }
 
     private static bool IsSmoothable(Polygon p)

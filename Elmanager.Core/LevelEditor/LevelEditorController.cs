@@ -294,10 +294,10 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
         editor.UpdateSelectionInfo();
     }
 
-    public void CopySelected(ZoomController zoomCtrl)
+    public void CopySelected(ZoomController zoomCtrl, bool snapToGrid)
     {
         var editor = levelEditor;
-        var delta = editor.KeyboardState.IsKeyDown(ModifierKey.LeftShift)
+        var delta = snapToGrid
             ? editor.Settings.RenderingSettings.GridSize
             : zoomCtrl.Cam.ZoomLevel * 0.1;
         var copiedPolygons = new List<Polygon>();

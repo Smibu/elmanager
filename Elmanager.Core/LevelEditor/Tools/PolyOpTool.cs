@@ -43,13 +43,10 @@ public class PolyOpTool : ToolBase, IEditorTool
 
         if (FirstSelected)
         {
-            text += "; RMouse: cancel.";
+            return JoinHelp(text, "RMouse: cancel.");
         }
-        else
-        {
-            text += "; Space: change mode.";
-        }
-        return text;
+
+        return JoinHelp(text, ActionHelp("change mode.", ToolAction.PolyOpChangeOperation));
     }
 
     public void ExtraRendering()
@@ -67,9 +64,9 @@ public class PolyOpTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        if (key.KeyCode == EditorKey.Space && !FirstSelected)
+        if (action == ToolAction.PolyOpChangeOperation && !FirstSelected)
         {
             switch (_currentOpType)
             {

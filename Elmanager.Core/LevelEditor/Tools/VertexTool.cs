@@ -61,9 +61,9 @@ public class VertexTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        if (key.KeyCode == EditorKey.Space && _state is Drawing { Polygon: var currentPolygon })
+        if (action == ToolAction.VertexReverseDirection && _state is Drawing { Polygon: var currentPolygon })
         {
             currentPolygon.RemoveLastVertex();
             currentPolygon.ChangeOrientation();

@@ -57,9 +57,9 @@ internal sealed partial class SettingsDialogViewModel : ObservableObject
     }
 }
 
-internal sealed class SettingsCategoryViewModel(
+internal class SettingsCategoryViewModel(
     string name,
-    IReadOnlyList<SettingViewModel> settings)
+    IReadOnlyList<SettingViewModel> settings) : ObservableObject
 {
     public string Name { get; } = name;
     public IReadOnlyList<SettingViewModel> Settings { get; } = settings;

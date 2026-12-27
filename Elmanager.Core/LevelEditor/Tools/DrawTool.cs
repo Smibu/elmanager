@@ -25,7 +25,10 @@ public class DrawTool : ToolBase, IEditorTool
     }
 
     public string GetHelp() =>
-        $"Hold LMouse to create vertex; +/-: adjust threshold ({LevEditor.Settings.DrawStep:F2})";
+        JoinHelp(
+            "Hold LMouse to create vertex",
+            ActionHelp($"adjust threshold ({LevEditor.Settings.DrawStep:F2})",
+                ToolAction.DrawIncreaseThreshold, ToolAction.DrawDecreaseThreshold));
 
     public void ExtraRendering()
     {
@@ -39,14 +42,14 @@ public class DrawTool : ToolBase, IEditorTool
         return LevVisualChange.Nothing;
     }
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
-        switch (key.KeyCode)
+        switch (action)
         {
-            case EditorKeyUtils.Increase:
+            case ToolAction.DrawIncreaseThreshold:
                 LevEditor.Settings.DrawStep += ThresholdAdjustStep;
                 break;
-            case EditorKeyUtils.Decrease:
+            case ToolAction.DrawDecreaseThreshold:
                 if (LevEditor.Settings.DrawStep > ThresholdAdjustStep)
                 {
                     LevEditor.Settings.DrawStep -= ThresholdAdjustStep;

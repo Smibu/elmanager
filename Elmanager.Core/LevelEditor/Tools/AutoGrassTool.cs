@@ -51,17 +51,17 @@ public class AutoGrassTool : ToolBase, IEditorTool
 
     public LevVisualChange InActivate() => CancelAutoGrass();
 
-    public LevVisualChange KeyDown(EditorKeyEventArgs key)
+    public LevVisualChange PerformAction(ToolAction action)
     {
         if (_currentPolygon is { })
         {
             var changed = true;
-            switch (key.KeyCode)
+            switch (action)
             {
-                case EditorKeyUtils.Increase:
+                case ToolAction.AutoGrassIncreaseThickness:
                     LevEditor.Settings.AutoGrassThickness += 0.025;
                     break;
-                case EditorKeyUtils.Decrease:
+                case ToolAction.AutoGrassDecreaseThickness:
                     if (LevEditor.Settings.AutoGrassThickness > 0.025)
                         LevEditor.Settings.AutoGrassThickness -= 0.025;
                     break;
@@ -147,7 +147,11 @@ public class AutoGrassTool : ToolBase, IEditorTool
 
     public string GetHelp() =>
         AutoGrassPolygonSelected
-            ? $"LMouse: apply AutoGrass; +/-: adjust thickness ({LevEditor.Settings.AutoGrassThickness:F3}); RMouse: cancel."
+            ? JoinHelp(
+                "LMouse: apply AutoGrass",
+                ActionHelp($"adjust thickness ({LevEditor.Settings.AutoGrassThickness:F3})",
+                    ToolAction.AutoGrassIncreaseThickness, ToolAction.AutoGrassDecreaseThickness),
+                "RMouse: cancel.")
             : "LMouse: select ground polygon to create grass polygon for.";
 
     public List<Polygon> AutoGrass(Polygon poly)
