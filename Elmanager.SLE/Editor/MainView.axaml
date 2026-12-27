@@ -446,7 +446,7 @@
               <Border.ContextMenu>
                 <ContextMenu x:Name="EditorContextMenu" Placement="Pointer" Opening="OnEditorContextMenuOpening">
                   <MenuItem x:Name="CtxCopyMenuItem" shortcuts:Shortcut.Command="CopySelection" Header="Copy" Click="OnCopyClick" />
-                  <MenuItem x:Name="CtxTransformMenuItem" shortcuts:Shortcut.Command="TransformSelection" Header="Transform" Click="OnCtxTransformClick" />
+                  <MenuItem x:Name="CtxTransformMenuItem" Header="Transform" Click="OnCtxTransformClick" />
                   <MenuItem x:Name="CtxDeleteMenuItem" shortcuts:Shortcut.Command="DeleteSelection" Header="Delete" Click="OnDeleteSelectedClick" />
                   <MenuItem x:Name="CtxGrassMenuItem" shortcuts:Shortcut.Command="ToggleGrass" Header="Toggle grass" Click="OnCtxToggleGrassClick" />
                   <MenuItem x:Name="CtxGravityNoneMenuItem" shortcuts:Shortcut.Command="GravityNone" Header="Gravity none" ToggleType="CheckBox" Click="OnCtxGravityClick" />

@@ -15,6 +15,7 @@ namespace Elmanager.SLE.Editor;
 
 public partial class MainView
 {
+    private readonly Dictionary<EditorCommand, Control> _commandControls = [];
     private readonly Dictionary<Control, string> _toolTips = [];
     private ShortcutMap _shortcuts;
 
@@ -60,6 +61,7 @@ public partial class MainView
                 continue;
             }
 
+            _commandControls[command] = control;
             var definition = ShortcutCatalog.Get(command);
             if (control is MenuItem menuItem)
             {
@@ -137,25 +139,9 @@ public partial class MainView
             case EditorCommand.OpenSettings: OnSettingsClick(this, e); break;
             case EditorCommand.About: OnAboutClick(this, e); break;
 
-            case EditorCommand.SelectTool: ActivateTool(SelectButton); break;
-            case EditorCommand.VertexTool: ActivateTool(VertexButton); break;
-            case EditorCommand.DrawTool: ActivateTool(DrawButton); break;
-            case EditorCommand.ObjectTool: ActivateTool(ObjectButton); break;
-            case EditorCommand.PipeTool: ActivateTool(PipeButton); break;
-            case EditorCommand.EllipseTool: ActivateTool(EllipseButton); break;
-            case EditorCommand.PolyOpTool: ActivateTool(PolyOpButton); break;
-            case EditorCommand.FrameTool: ActivateTool(FrameButton); break;
-            case EditorCommand.SmoothenTool: ActivateTool(SmoothenButton); break;
-            case EditorCommand.CutConnectTool: ActivateTool(CutConnectButton); break;
-            case EditorCommand.AutoGrassTool: ActivateTool(AutoGrassButton); break;
-            case EditorCommand.PictureTool: ActivateTool(PictureButton); break;
-            case EditorCommand.TextTool: ActivateTool(TextButton); break;
-            case EditorCommand.ShapeTool: ActivateTool(CustomShapeButton); break;
-
             case EditorCommand.SelectAll: OnSelectAllClick(this, e); break;
             case EditorCommand.CopySelection: _controller.CopySelected(_zoomCtrl, false); break;
             case EditorCommand.CopySelectionAndSnapToGrid: OnCopyAndSnapClick(this, e); break;
-            case EditorCommand.TransformSelection: ExecuteContextMenuItem(CtxTransformMenuItem); break;
             case EditorCommand.DeleteSelection: OnDeleteSelectedClick(this, e); break;
             case EditorCommand.MirrorHorizontally: OnMirrorHClick(this, e); break;
             case EditorCommand.MirrorVertically: OnMirrorVClick(this, e); break;
@@ -166,10 +152,6 @@ public partial class MainView
             case EditorCommand.SymmetricDifference: OnSymDiffClick(this, e); break;
             case EditorCommand.FixSelfIntersections: OnFixSelfIntClick(this, e); break;
             case EditorCommand.Texturize: OnTexturizeClick(this, e); break;
-            case EditorCommand.ConvertToApples: ExecuteContextMenuItem(CtxApplesConvertItem); break;
-            case EditorCommand.ConvertToKillers: ExecuteContextMenuItem(CtxKillersConvertItem); break;
-            case EditorCommand.ConvertToFlowers: ExecuteContextMenuItem(CtxFlowersConvertItem); break;
-            case EditorCommand.ConvertToPictures: ExecuteContextMenuItem(CtxPicturesConvertItem); break;
             case EditorCommand.DeselectGround: OnDeselectGroundClick(this, e); break;
             case EditorCommand.DeselectGrass: OnDeselectGrassClick(this, e); break;
             case EditorCommand.DeselectApples: OnDeselectApplesClick(this, e); break;
@@ -180,62 +162,43 @@ public partial class MainView
 
             case EditorCommand.EnableAllFilters: OnEnableAllFiltersClick(this, e); break;
             case EditorCommand.DisableAllFilters: OnDisableAllFiltersClick(this, e); break;
-            case EditorCommand.ToggleGroundFilter: ToggleFilter(GroundFilterMenuItem); break;
-            case EditorCommand.ToggleGrassFilter: ToggleFilter(GrassFilterMenuItem); break;
-            case EditorCommand.ToggleApplesFilter: ToggleFilter(ApplesFilterMenuItem); break;
-            case EditorCommand.ToggleKillersFilter: ToggleFilter(KillersFilterMenuItem); break;
-            case EditorCommand.ToggleFlowersFilter: ToggleFilter(FlowersFilterMenuItem); break;
-            case EditorCommand.ToggleStartFilter: ToggleFilter(StartFilterMenuItem); break;
-            case EditorCommand.TogglePicturesFilter: ToggleFilter(PicturesFilterMenuItem); break;
-            case EditorCommand.ToggleTexturesFilter: ToggleFilter(TexturesFilterMenuItem); break;
-
-            case EditorCommand.ToggleGrass: ExecuteContextMenuItemUnderCursor(CtxGrassMenuItem); break;
-            case EditorCommand.GravityNone: ExecuteContextMenuItemUnderCursor(CtxGravityNoneMenuItem); break;
-            case EditorCommand.GravityUp: ExecuteContextMenuItemUnderCursor(CtxGravityUpMenuItem); break;
-            case EditorCommand.GravityDown: ExecuteContextMenuItemUnderCursor(CtxGravityDownMenuItem); break;
-            case EditorCommand.GravityLeft: ExecuteContextMenuItemUnderCursor(CtxGravityLeftMenuItem); break;
-            case EditorCommand.GravityRight: ExecuteContextMenuItemUnderCursor(CtxGravityRightMenuItem); break;
-            case EditorCommand.PictureProperties:
-                ExecuteContextMenuItemUnderCursor(CtxPicturePropertiesMenuItem);
-                break;
-            case EditorCommand.BringToFront: ExecuteContextMenuItemUnderCursor(CtxBringToFrontMenuItem); break;
-            case EditorCommand.SendToBack: ExecuteContextMenuItemUnderCursor(CtxSendToBackMenuItem); break;
-            case EditorCommand.SaveStartPosition:
-                ExecuteContextMenuItemUnderCursor(CtxSaveStartPositionMenuItem);
-                break;
-            case EditorCommand.RestoreStartPosition:
-                ExecuteContextMenuItemUnderCursor(CtxRestoreStartPositionMenuItem);
-                break;
-            case EditorCommand.MoveStartHere: ExecuteContextMenuItemUnderCursor(CtxMoveStartHereMenuItem); break;
 
             case EditorCommand.ZoomFill: OnZoomFillClick(this, e); break;
             case EditorCommand.SetZoom: OnZoomLabelClick(this, e); break;
             case EditorCommand.ToggleFullscreen: ToggleFullscreen(); break;
-            case EditorCommand.ToggleGrid: ToggleRendering(ShowGridButton); break;
-            case EditorCommand.ToggleSnapToGrid: ToggleRendering(SnapToGridButton); break;
-            case EditorCommand.ToggleLockGrid: ToggleRendering(LockGridButton); break;
-            case EditorCommand.ToggleCrosshair: ToggleRendering(ShowCrossHairButton); break;
-            case EditorCommand.ToggleGrassEdges: ToggleRendering(ShowGrassEdgesButton); break;
-            case EditorCommand.ToggleInactiveGrassEdges: ToggleRendering(ShowInactiveGrassEdgesButton); break;
-            case EditorCommand.ToggleGroundEdges: ToggleRendering(ShowGroundEdgesButton); break;
-            case EditorCommand.ToggleGround: ToggleRendering(ShowGroundButton); break;
-            case EditorCommand.ToggleVertices: ToggleRendering(ShowVerticesButton); break;
-            case EditorCommand.ToggleTextureFrames: ToggleRendering(ShowTextureFramesButton); break;
-            case EditorCommand.TogglePictureFrames: ToggleRendering(ShowPictureFramesButton); break;
-            case EditorCommand.ToggleObjectFrames: ToggleRendering(ShowObjectFramesButton); break;
-            case EditorCommand.ToggleGravityArrows: ToggleRendering(ShowGravAppleButton); break;
-            case EditorCommand.ToggleTextures: ToggleRendering(ShowTexturesButton); break;
-            case EditorCommand.TogglePictures: ToggleRendering(ShowPicturesButton); break;
-            case EditorCommand.ToggleObjects: ToggleRendering(ShowObjectsButton); break;
-            case EditorCommand.ToggleGrassVisibility: ToggleRendering(ShowGrassButton); break;
-            case EditorCommand.ToggleGroundTexture: ToggleRendering(ShowGroundTextureButton); break;
-            case EditorCommand.ToggleSkyTexture: ToggleRendering(ShowSkyTextureButton); break;
-            case EditorCommand.ToggleZoomTextures: ToggleRendering(ZoomTexturesButton); break;
 
             case EditorCommand.PlayPause: OnPlayClick(this, e); break;
             case EditorCommand.StopPlaying: OnStopClick(this, e); break;
             case EditorCommand.OpenPlaySettings: OnPlaySettingsClick(this, e); break;
-            default: throw new ArgumentOutOfRangeException(nameof(command), command, null);
+            default: ActivateControl(_commandControls[command]); break;
+        }
+    }
+
+    private void ActivateControl(Control control)
+    {
+        switch (control)
+        {
+            case ToggleButton button when ToolButtons.Contains(button):
+                ActivateTool(button);
+                break;
+            case ToggleButton button:
+                ToggleRendering(button);
+                break;
+            case MenuItem item when ReferenceEquals(item.Parent, CtxConvertMenuItem):
+                ExecuteContextMenuItem(item);
+                break;
+            case MenuItem item when ReferenceEquals(item.Parent, EditorContextMenu):
+                if (_hasFocus)
+                {
+                    ExecuteContextMenuItem(item);
+                }
+
+                break;
+            case MenuItem { ToggleType: MenuItemToggleType.CheckBox } item:
+                ToggleFilter(item);
+                break;
+            default:
+                throw new ArgumentException($"{control.Name} cannot be activated with a shortcut.", nameof(control));
         }
     }
 
@@ -249,14 +212,6 @@ public partial class MainView
     {
         item.IsChecked = !item.IsChecked;
         OnFilterItemClick(item, new RoutedEventArgs());
-    }
-
-    private void ExecuteContextMenuItemUnderCursor(MenuItem item)
-    {
-        if (_hasFocus)
-        {
-            ExecuteContextMenuItem(item);
-        }
     }
 
     private void ExecuteContextMenuItem(MenuItem item)

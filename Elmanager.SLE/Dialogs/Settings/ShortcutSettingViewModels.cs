@@ -62,23 +62,16 @@ internal sealed partial class ShortcutSettingViewModel(
     ShortcutDefinition definition,
     ShortcutMap map,
     Action onChanged)
-    : ValidationSettingViewModel(definition.Name, nameof(DisplayValue)), IKeyCaptureViewModel
+    : KeyCaptureSettingViewModel(definition.Name, "Press keys or ESC to cancel")
 {
     public string Category => definition.Category;
-    public bool IsCapturing { get; private set; }
 
-    public string DisplayValue => IsCapturing
-        ? "Press keys or ESC to cancel"
-        : map.GetText(definition) ?? "Not set";
+    protected override string ValueText => map.GetText(definition) ?? "Not set";
 
     private bool IsAssigned => map.GetGesture(definition) is not null;
     private bool IsCustomized => map.IsCustomized(definition);
 
-    public void BeginCapture() => SetCapturing(true);
-
-    public void CancelCapture() => SetCapturing(false);
-
-    public void Capture(Key key, KeyModifiers modifiers)
+    public override void Capture(Key key, KeyModifiers modifiers)
     {
         if (ShortcutGestures.IsModifier(key))
         {
@@ -142,12 +135,4 @@ internal sealed partial class ShortcutSettingViewModel(
         map.FindConflict(definition, gesture) is { } conflict
             ? $"{ShortcutGestures.Format(gesture)} is already used by \"{conflict.Name}\" ({conflict.Category})."
             : null;
-
-    private void SetCapturing(bool capturing)
-    {
-        IsCapturing = capturing;
-        SetValidationError(null);
-        OnPropertyChanged(nameof(IsCapturing));
-        OnPropertyChanged(nameof(DisplayValue));
-    }
 }

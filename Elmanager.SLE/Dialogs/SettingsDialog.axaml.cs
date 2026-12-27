@@ -17,7 +17,7 @@ internal partial class SettingsDialog : BaseDialog<bool>
     private readonly Action _onChanged;
     private readonly Func<LevelEditorSettings> _resetSettings;
     private readonly IStorageProvider _storageProvider;
-    private IKeyCaptureViewModel? _capturedKeySetting;
+    private KeyCaptureSettingViewModel? _capturedKeySetting;
     private SettingsDialogViewModel _viewModel = null!;
 
     public SettingsDialog(
@@ -49,7 +49,7 @@ internal partial class SettingsDialog : BaseDialog<bool>
     private void KeySettingButton_Click(object? sender, RoutedEventArgs e)
     {
         CancelKeyCapture();
-        if (sender is not Button { DataContext: IKeyCaptureViewModel setting } button)
+        if (sender is not Button { DataContext: KeyCaptureSettingViewModel setting } button)
         {
             throw new InvalidOperationException("Key button has an invalid data context.");
         }

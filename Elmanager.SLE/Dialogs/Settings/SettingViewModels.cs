@@ -153,12 +153,28 @@ internal sealed class ChoiceSettingViewModel(
     public IReadOnlyList<string> Options { get; } = options;
 }
 
-internal interface IKeyCaptureViewModel
+internal abstract class KeyCaptureSettingViewModel(string name, string capturePrompt)
+    : ValidationSettingViewModel(name, nameof(DisplayValue))
 {
-    bool IsCapturing { get; }
-    void BeginCapture();
-    void CancelCapture();
-    void Capture(Key key, KeyModifiers modifiers);
+    public bool IsCapturing { get; private set; }
+
+    public string DisplayValue => IsCapturing ? capturePrompt : ValueText;
+
+    protected abstract string ValueText { get; }
+
+    public void BeginCapture() => SetCapturing(true);
+
+    public void CancelCapture() => SetCapturing(false);
+
+    public abstract void Capture(Key key, KeyModifiers modifiers);
+
+    protected void SetCapturing(bool capturing)
+    {
+        IsCapturing = capturing;
+        SetValidationError(null);
+        OnPropertyChanged(nameof(IsCapturing));
+        OnPropertyChanged(nameof(DisplayValue));
+    }
 }
 
 internal sealed class KeySettingViewModel(
@@ -166,31 +182,13 @@ internal sealed class KeySettingViewModel(
     Func<EditorKey> getValue,
     Action<EditorKey> setValue,
     Action onChanged)
-    : ValidationSettingViewModel(name, nameof(DisplayValue)), IKeyCaptureViewModel
+    : KeyCaptureSettingViewModel(name, "Press a key or ESC to cancel")
 {
     private EditorKey _value = getValue();
 
-    public bool IsCapturing { get; private set; }
+    protected override string ValueText => _value.ToString();
 
-    public string DisplayValue => IsCapturing
-        ? "Press a key or ESC to cancel"
-        : _value.ToString();
-
-    public void BeginCapture()
-    {
-        IsCapturing = true;
-        SetValidationError(null);
-        OnPropertyChanged(nameof(DisplayValue));
-    }
-
-    public void CancelCapture()
-    {
-        IsCapturing = false;
-        SetValidationError(null);
-        OnPropertyChanged(nameof(DisplayValue));
-    }
-
-    public void Capture(Key key, KeyModifiers modifiers)
+    public override void Capture(Key key, KeyModifiers modifiers)
     {
         var value = AvaloniaKeyboardState.FromAvaloniaKey(key);
         if (value == EditorKey.None)
@@ -202,9 +200,7 @@ internal sealed class KeySettingViewModel(
         var changed = _value != value;
         setValue(value);
         _value = value;
-        IsCapturing = false;
-        SetValidationError(null);
-        OnPropertyChanged(nameof(DisplayValue));
+        SetCapturing(false);
 
         if (changed)
         {

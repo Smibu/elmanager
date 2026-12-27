@@ -42,7 +42,6 @@ internal enum EditorCommand
     SelectAll,
     CopySelection,
     CopySelectionAndSnapToGrid,
-    TransformSelection,
     DeleteSelection,
     MirrorHorizontally,
     MirrorVertically,

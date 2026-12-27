@@ -82,7 +82,11 @@ public partial class MainView
             CtxPicturesConvertItem.IsVisible = IsLgrLoaded;
         }
 
-        CtxTransformMenuItem.IsVisible = SelectedElementCount > 1;
+        if (SelectedElementCount > 1)
+        {
+            ShowSelectionToolItem(CtxTransformMenuItem, ToolAction.SelectionTransform);
+        }
+
         _controller.SelectedObjectIndex = nearestObjectIndex;
         if (nearestObjectIndex >= 0)
         {
@@ -91,8 +95,8 @@ public partial class MainView
             switch (_controller.Lev.Objects[nearestObjectIndex].Type)
             {
                 case ObjectType.Apple:
-                    ShowAnimationMenuItem(CtxIncreaseAnimationMenuItem, ToolAction.SelectionIncreaseAppleAnimation);
-                    ShowAnimationMenuItem(CtxDecreaseAnimationMenuItem, ToolAction.SelectionDecreaseAppleAnimation);
+                    ShowSelectionToolItem(CtxIncreaseAnimationMenuItem, ToolAction.SelectionIncreaseAppleAnimation);
+                    ShowSelectionToolItem(CtxDecreaseAnimationMenuItem, ToolAction.SelectionDecreaseAppleAnimation);
                     CtxGravityNoneMenuItem.IsVisible = true;
                     CtxGravityUpMenuItem.IsVisible = true;
                     CtxGravityDownMenuItem.IsVisible = true;
@@ -180,7 +184,7 @@ public partial class MainView
         }
     }
 
-    private void ShowAnimationMenuItem(MenuItem item, ToolAction action)
+    private void ShowSelectionToolItem(MenuItem item, ToolAction action)
     {
         item.IsVisible = true;
         SetMenuItemShortcut(
