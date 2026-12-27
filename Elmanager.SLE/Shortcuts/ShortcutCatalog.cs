@@ -127,15 +127,8 @@ internal static class ShortcutCatalog
         Command(EditorCommand.OpenPlaySettings, "Playing", "Playing settings"),
 
         Tool<SelectionTool>(ToolAction.SelectionTransform, "Select tool", "Transform selection", new KeyGesture(Key.Space)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation1, "Select tool", "Set apple animation number to 1", new KeyGesture(Key.D1)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation2, "Select tool", "Set apple animation number to 2", new KeyGesture(Key.D2)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation3, "Select tool", "Set apple animation number to 3", new KeyGesture(Key.D3)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation4, "Select tool", "Set apple animation number to 4", new KeyGesture(Key.D4)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation5, "Select tool", "Set apple animation number to 5", new KeyGesture(Key.D5)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation6, "Select tool", "Set apple animation number to 6", new KeyGesture(Key.D6)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation7, "Select tool", "Set apple animation number to 7", new KeyGesture(Key.D7)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation8, "Select tool", "Set apple animation number to 8", new KeyGesture(Key.D8)),
-        Tool<SelectionTool>(ToolAction.SelectionAppleAnimation9, "Select tool", "Set apple animation number to 9", new KeyGesture(Key.D9)),
+        Tool<SelectionTool>(ToolAction.SelectionIncreaseAppleAnimation, "Select tool", "Increase apple animation number", new KeyGesture(Key.OemPlus)),
+        Tool<SelectionTool>(ToolAction.SelectionDecreaseAppleAnimation, "Select tool", "Decrease apple animation number", new KeyGesture(Key.OemMinus)),
 
         Tool<VertexTool>(ToolAction.VertexReverseDirection, "Vertex tool", "Reverse drawing direction", new KeyGesture(Key.Space)),
 
@@ -143,15 +136,8 @@ internal static class ShortcutCatalog
         Tool<DrawTool>(ToolAction.DrawDecreaseThreshold, "Draw tool", "Decrease threshold", new KeyGesture(Key.OemMinus)),
 
         Tool<ObjectTool>(ToolAction.ObjectChangeType, "Object tool", "Change object type", new KeyGesture(Key.Space)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation1, "Object tool", "Set apple animation number to 1", new KeyGesture(Key.D1)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation2, "Object tool", "Set apple animation number to 2", new KeyGesture(Key.D2)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation3, "Object tool", "Set apple animation number to 3", new KeyGesture(Key.D3)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation4, "Object tool", "Set apple animation number to 4", new KeyGesture(Key.D4)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation5, "Object tool", "Set apple animation number to 5", new KeyGesture(Key.D5)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation6, "Object tool", "Set apple animation number to 6", new KeyGesture(Key.D6)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation7, "Object tool", "Set apple animation number to 7", new KeyGesture(Key.D7)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation8, "Object tool", "Set apple animation number to 8", new KeyGesture(Key.D8)),
-        Tool<ObjectTool>(ToolAction.ObjectAppleAnimation9, "Object tool", "Set apple animation number to 9", new KeyGesture(Key.D9)),
+        Tool<ObjectTool>(ToolAction.ObjectIncreaseAppleAnimation, "Object tool", "Increase apple animation number", new KeyGesture(Key.OemPlus)),
+        Tool<ObjectTool>(ToolAction.ObjectDecreaseAppleAnimation, "Object tool", "Decrease apple animation number", new KeyGesture(Key.OemMinus)),
 
         Tool<PipeTool>(ToolAction.PipeChangeAppleMode, "Pipe tool", "Change apple mode", new KeyGesture(Key.Space)),
         Tool<PipeTool>(ToolAction.PipeIncreaseRadius, "Pipe tool", "Increase radius", new KeyGesture(Key.OemPlus)),

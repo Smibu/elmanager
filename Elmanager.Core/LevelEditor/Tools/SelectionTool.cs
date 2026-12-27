@@ -63,20 +63,28 @@ public class SelectionTool : ToolBase, IEditorTool
             case ToolAction.SelectionTransform:
                 LevEditor.TransformMenuItemClick();
                 break;
-            case >= ToolAction.SelectionAppleAnimation1 and <= ToolAction.SelectionAppleAnimation9:
-                UpdateAnimNumbers(action - ToolAction.SelectionAppleAnimation1 + 1);
+            case ToolAction.SelectionIncreaseAppleAnimation:
+                AdjustAnimNumbers(1);
+                break;
+            case ToolAction.SelectionDecreaseAppleAnimation:
+                AdjustAnimNumbers(-1);
                 break;
         }
 
         return LevVisualChange.Apples;
     }
 
-    private void UpdateAnimNumbers(int animNum)
+    private void AdjustAnimNumbers(int delta)
     {
-        var selected = Lev.Objects.Where(obj =>
-            obj.Type == ObjectType.Apple && obj.Position.Mark == VectorMark.Selected).ToList();
-        bool updated = selected.Any(obj => obj.AnimationNumber != animNum);
-        selected.ForEach(obj => obj.AnimationNumber = animNum);
+        var updated = false;
+        foreach (var obj in Lev.Objects.Where(obj =>
+                     obj.Type == ObjectType.Apple && obj.Position.Mark == VectorMark.Selected))
+        {
+            var animNum = LevObject.ClampAnimationNumber(obj.AnimationNumber + delta);
+            updated |= animNum != obj.AnimationNumber;
+            obj.AnimationNumber = animNum;
+        }
+
         if (updated)
         {
             LevEditor.SetModified(LevModification.Apples);

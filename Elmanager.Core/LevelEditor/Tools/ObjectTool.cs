@@ -29,7 +29,7 @@ public class ObjectTool : ToolBase, IEditorTool
 
     public TransientElements GetTransientElements(bool hasFocus) => hasFocus
         ? TransientElements.FromObjects(new List<LevObject>
-            { new(CurrentPos, _currentObjectType, AppleType.Normal) })
+            { new(CurrentPos, _currentObjectType, AppleType.Normal, _animNum) })
         : TransientElements.Empty;
 
     public LevVisualChange PerformAction(ToolAction action)
@@ -46,8 +46,11 @@ public class ObjectTool : ToolBase, IEditorTool
                 };
 
                 break;
-            case >= ToolAction.ObjectAppleAnimation1 and <= ToolAction.ObjectAppleAnimation9:
-                _animNum = action - ToolAction.ObjectAppleAnimation1 + 1;
+            case ToolAction.ObjectIncreaseAppleAnimation:
+                _animNum = LevObject.ClampAnimationNumber(_animNum + 1);
+                break;
+            case ToolAction.ObjectDecreaseAppleAnimation:
+                _animNum = LevObject.ClampAnimationNumber(_animNum - 1);
                 break;
         }
 
@@ -99,7 +102,13 @@ public class ObjectTool : ToolBase, IEditorTool
         };
         return JoinHelp(
             "LMouse: insert new object",
-            ActionHelp($"change object type ({objName})", ToolAction.ObjectChangeType));
+            ActionHelp($"change object type ({objName})", ToolAction.ObjectChangeType),
+            _currentObjectType == ObjectType.Apple
+                ? ActionHelp(
+                    $"adjust animation number ({_animNum})",
+                    ToolAction.ObjectIncreaseAppleAnimation,
+                    ToolAction.ObjectDecreaseAppleAnimation)
+                : null);
     }
 
     public override bool Busy => false;

@@ -15,7 +15,7 @@ public class LevObject : IPositionable
         Position = position;
         Type = type;
         AppleType = appleType;
-        AnimationNumber = Math.Min(Math.Max(animNum, 1), 9);
+        AnimationNumber = ClampAnimationNumber(animNum);
     }
 
     private LevObject(LevObject o)
@@ -53,6 +53,8 @@ public class LevObject : IPositionable
     public bool Equals(LevObject other) =>
         Position.X.Equals(other.Position.X) && Position.Y.Equals(other.Position.Y) && Type == other.Type &&
         AppleType == other.AppleType && AnimationNumber == other.AnimationNumber;
+
+    public static int ClampAnimationNumber(int animNum) => Math.Clamp(animNum, 1, 9);
 
     public static int ObjSortOrder(ObjectType type) => type switch
     {
