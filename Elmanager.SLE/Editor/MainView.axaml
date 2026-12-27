@@ -454,6 +454,8 @@
                   <MenuItem x:Name="CtxGravityDownMenuItem" shortcuts:Shortcut.Command="GravityDown" Header="Gravity down" ToggleType="CheckBox" Click="OnCtxGravityClick" />
                   <MenuItem x:Name="CtxGravityLeftMenuItem" shortcuts:Shortcut.Command="GravityLeft" Header="Gravity left" ToggleType="CheckBox" Click="OnCtxGravityClick" />
                   <MenuItem x:Name="CtxGravityRightMenuItem" shortcuts:Shortcut.Command="GravityRight" Header="Gravity right" ToggleType="CheckBox" Click="OnCtxGravityClick" />
+                  <MenuItem x:Name="CtxIncreaseAnimationMenuItem" Header="Animation number + 1" Click="OnCtxAnimationNumberClick" />
+                  <MenuItem x:Name="CtxDecreaseAnimationMenuItem" Header="Animation number - 1" Click="OnCtxAnimationNumberClick" />
                   <MenuItem x:Name="CtxPicturePropertiesMenuItem" shortcuts:Shortcut.Command="PictureProperties" Header="Picture properties" Click="OnCtxPicturePropertiesClick" />
                   <MenuItem x:Name="CtxBringToFrontMenuItem" shortcuts:Shortcut.Command="BringToFront" Header="Bring to front" Click="OnCtxBringToFrontClick" />
                   <MenuItem x:Name="CtxSendToBackMenuItem" shortcuts:Shortcut.Command="SendToBack" Header="Send to back" Click="OnCtxSendToBackClick" />

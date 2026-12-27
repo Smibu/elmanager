@@ -64,21 +64,33 @@ public class SelectionTool : ToolBase, IEditorTool
                 LevEditor.TransformMenuItemClick();
                 break;
             case ToolAction.SelectionIncreaseAppleAnimation:
-                AdjustAnimNumbers(1);
+                AdjustAppleAnimationAtCursor(1);
                 break;
             case ToolAction.SelectionDecreaseAppleAnimation:
-                AdjustAnimNumbers(-1);
+                AdjustAppleAnimationAtCursor(-1);
                 break;
         }
 
         return LevVisualChange.Apples;
     }
 
-    private void AdjustAnimNumbers(int delta)
+    private void AdjustAppleAnimationAtCursor(int delta)
     {
+        AdjustAppleAnimation(CurrentPos, delta);
+
+        if (GetNearestObject(CurrentPos) is { } nearestObject)
+        {
+            ShowObjectInfo(nearestObject);
+        }
+    }
+
+    public void AdjustAppleAnimation(Vector p, int delta)
+    {
+        var apples = GetNearestObject(p) is { Type: ObjectType.Apple, Mark: not VectorMark.Selected } unselectedApple
+            ? [unselectedApple]
+            : Lev.Objects.Where(obj => obj.Type == ObjectType.Apple && obj.Mark == VectorMark.Selected).ToList();
         var updated = false;
-        foreach (var obj in Lev.Objects.Where(obj =>
-                     obj.Type == ObjectType.Apple && obj.Position.Mark == VectorMark.Selected))
+        foreach (var obj in apples)
         {
             var animNum = LevObject.ClampAnimationNumber(obj.AnimationNumber + delta);
             updated |= animNum != obj.AnimationNumber;
@@ -88,11 +100,6 @@ public class SelectionTool : ToolBase, IEditorTool
         if (updated)
         {
             LevEditor.SetModified(LevModification.Apples);
-        }
-
-        if (GetNearestObject(CurrentPos) is { } nearestObject)
-        {
-            ShowObjectInfo(nearestObject);
         }
     }
 

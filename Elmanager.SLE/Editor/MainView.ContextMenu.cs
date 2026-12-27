@@ -5,7 +5,9 @@ using Avalonia.Interactivity;
 using Elmanager.Geometry;
 using Elmanager.Lev;
 using Elmanager.LevelEditor;
+using Elmanager.LevelEditor.Tools;
 using Elmanager.Physics;
+using Elmanager.SLE.Shortcuts;
 using Vector = Elmanager.Geometry.Vector;
 
 namespace Elmanager.SLE.Editor;
@@ -53,6 +55,8 @@ public partial class MainView
         CtxGravityDownMenuItem.IsVisible = false;
         CtxGravityLeftMenuItem.IsVisible = false;
         CtxGravityRightMenuItem.IsVisible = false;
+        CtxIncreaseAnimationMenuItem.IsVisible = false;
+        CtxDecreaseAnimationMenuItem.IsVisible = false;
         CtxGrassMenuItem.IsVisible = false;
         CtxPicturePropertiesMenuItem.IsVisible = false;
         CtxTransformMenuItem.IsVisible = false;
@@ -87,6 +91,8 @@ public partial class MainView
             switch (_controller.Lev.Objects[nearestObjectIndex].Type)
             {
                 case ObjectType.Apple:
+                    ShowAnimationMenuItem(CtxIncreaseAnimationMenuItem, ToolAction.SelectionIncreaseAppleAnimation);
+                    ShowAnimationMenuItem(CtxDecreaseAnimationMenuItem, ToolAction.SelectionDecreaseAppleAnimation);
                     CtxGravityNoneMenuItem.IsVisible = true;
                     CtxGravityUpMenuItem.IsVisible = true;
                     CtxGravityDownMenuItem.IsVisible = true;
@@ -174,6 +180,14 @@ public partial class MainView
         }
     }
 
+    private void ShowAnimationMenuItem(MenuItem item, ToolAction action)
+    {
+        item.IsVisible = true;
+        SetMenuItemShortcut(
+            item,
+            ReferenceEquals(_currentTool, _tools.SelectionTool) ? ShortcutCatalog.Get(action) : null);
+    }
+
     private void UpdateGravityMenu(MenuItem chosen)
     {
         CtxGravityNoneMenuItem.IsChecked = ReferenceEquals(chosen, CtxGravityNoneMenuItem);
@@ -222,6 +236,14 @@ public partial class MainView
         }
 
         _controller.HandleGravity(chosenAppleType, _playController);
+        RedrawScene();
+    }
+
+    private void OnCtxAnimationNumberClick(object? sender, RoutedEventArgs e)
+    {
+        _tools.SelectionTool.AdjustAppleAnimation(
+            _contextMenuClickPosition,
+            ReferenceEquals(sender, CtxIncreaseAnimationMenuItem) ? 1 : -1);
         RedrawScene();
     }
 

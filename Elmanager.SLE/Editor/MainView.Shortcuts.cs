@@ -61,14 +61,13 @@ public partial class MainView
             }
 
             var definition = ShortcutCatalog.Get(command);
-            Shortcut.SetText(control, _shortcuts.GetText(definition));
             if (control is MenuItem menuItem)
             {
-                menuItem.InputGesture = _shortcuts.GetGesture(definition);
-                menuItem.Classes.Set("shortcut", menuItem.InputGesture is not null);
+                SetMenuItemShortcut(menuItem, definition);
             }
             else
             {
+                Shortcut.SetText(control, _shortcuts.GetText(definition));
                 SetToolTip(control, _toolTips.GetValueOrDefault(control) ??
                                     ToolTip.GetTip(control) as string ??
                                     definition.Name);
@@ -76,6 +75,13 @@ public partial class MainView
         }
 
         UpdateToolHelp();
+    }
+
+    private void SetMenuItemShortcut(MenuItem menuItem, ShortcutDefinition? definition)
+    {
+        Shortcut.SetText(menuItem, definition is null ? null : _shortcuts.GetText(definition));
+        menuItem.InputGesture = definition is null ? null : _shortcuts.GetGesture(definition);
+        menuItem.Classes.Set("shortcut", menuItem.InputGesture is not null);
     }
 
     private void SetToolTip(Control control, string text)
