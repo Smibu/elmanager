@@ -44,7 +44,7 @@ public class ShortcutSettingViewModelTest
         setting.Capture(Key.N, KeyModifiers.Control);
 
         Assert.IsTrue(setting.IsCapturing);
-        Assert.AreEqual("Ctrl+N is already used by \"New\" (File).", setting.ValidationErrors.Single());
+        Assert.AreEqual("Ctrl+N is already used by \"New\" (File).", setting.ValidationError);
         Assert.IsEmpty(_overrides);
     }
 

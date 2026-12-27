@@ -32,6 +32,11 @@
     <Style Selector="DataValidationErrors">
       <Setter Property="FontSize" Value="12" />
     </Style>
+    <Style Selector="TextBlock.setting-error">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style Selector="TabItem">
       <Setter Property="FontSize" Value="16" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -113,10 +118,7 @@
                    FontWeight="SemiBold"
                    TextWrapping="Wrap"
                    VerticalAlignment="Center" />
-        <DataValidationErrors x:Name="KeyValidation"
-                              Grid.Column="1"
-                              DataValidationErrors.Errors="{Binding ValidationErrors}"
-                              Owner="{Binding #KeyValidation}">
+        <StackPanel Grid.Column="1" Spacing="4">
           <Button Classes="setting-editor"
                   Content="{Binding DisplayValue}"
                   Click="KeySettingButton_Click"
@@ -125,7 +127,10 @@
                   MinWidth="170"
                   ToolTip.Tip="{Binding HelpText}"
                   ToolTip.ShowDelay="0" />
-        </DataValidationErrors>
+          <TextBlock Classes="setting-error"
+                     Text="{Binding ValidationError}"
+                     IsVisible="{Binding HasErrors}" />
+        </StackPanel>
       </Grid>
     </DataTemplate>
 
@@ -182,20 +187,20 @@
 
     <DataTemplate DataType="{x:Type settings:ShortcutSettingViewModel}"
                   x:DataType="settings:ShortcutSettingViewModel">
-      <Grid ColumnDefinitions="*,190,130" ColumnSpacing="4" MinHeight="30" Margin="0,2">
+      <Grid ColumnDefinitions="*,210,124" ColumnSpacing="4" MinHeight="30" Margin="0,2">
         <TextBlock Text="{Binding Name}"
                    TextWrapping="Wrap"
                    VerticalAlignment="Center" />
-        <DataValidationErrors x:Name="ShortcutValidation"
-                              Grid.Column="1"
-                              DataValidationErrors.Errors="{Binding ValidationErrors}"
-                              Owner="{Binding #ShortcutValidation}">
+        <StackPanel Grid.Column="1" Spacing="4">
           <Button Content="{Binding DisplayValue}"
                   Click="KeySettingButton_Click"
                   LostFocus="KeySettingButton_LostFocus"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center" />
-        </DataValidationErrors>
+          <TextBlock Classes="setting-error"
+                     Text="{Binding ValidationError}"
+                     IsVisible="{Binding HasErrors}" />
+        </StackPanel>
         <StackPanel Grid.Column="2"
                     Orientation="Horizontal"
                     Spacing="4"

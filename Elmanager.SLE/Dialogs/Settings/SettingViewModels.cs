@@ -80,28 +80,28 @@ internal abstract class ValidationSettingViewModel(
     string validatedPropertyName)
     : SettingViewModel(name), INotifyDataErrorInfo
 {
-    public IReadOnlyList<string> ValidationErrors { get; private set; } = [];
+    public string? ValidationError { get; private set; }
 
-    public bool HasErrors => ValidationErrors.Count > 0;
+    public bool HasErrors => ValidationError is not null;
 
     public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged;
 
     public IEnumerable GetErrors(string? propertyName) =>
-        string.IsNullOrEmpty(propertyName) || propertyName == validatedPropertyName
-            ? ValidationErrors
+        ValidationError is not null &&
+        (string.IsNullOrEmpty(propertyName) || propertyName == validatedPropertyName)
+            ? new[] { ValidationError }
             : Array.Empty<string>();
 
     protected bool SetValidationError(string? error)
     {
-        var currentError = ValidationErrors.Count == 0 ? null : ValidationErrors[0];
-        if (string.Equals(currentError, error, StringComparison.Ordinal))
+        if (string.Equals(ValidationError, error, StringComparison.Ordinal))
         {
             return error is null;
         }
 
-        ValidationErrors = error is null ? [] : [error];
+        ValidationError = error;
         OnPropertyChanged(nameof(HasErrors));
-        OnPropertyChanged(nameof(ValidationErrors));
+        OnPropertyChanged(nameof(ValidationError));
         ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(validatedPropertyName));
         return error is null;
     }
