@@ -182,7 +182,7 @@
 
     <DataTemplate DataType="{x:Type settings:ShortcutSettingViewModel}"
                   x:DataType="settings:ShortcutSettingViewModel">
-      <Grid ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="4" Margin="0,2">
+      <Grid ColumnDefinitions="*,190,130" ColumnSpacing="4" MinHeight="30" Margin="0,2">
         <TextBlock Text="{Binding Name}"
                    TextWrapping="Wrap"
                    VerticalAlignment="Center" />
@@ -196,15 +196,19 @@
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center" />
         </DataValidationErrors>
-        <Button Grid.Column="2"
-                Content="Clear"
-                Command="{Binding ClearCommand}"
-                VerticalAlignment="Top" />
-        <Button Grid.Column="3"
-                Content="Reset"
-                Command="{Binding ResetCommand}"
-                ToolTip.Tip="Restore the default shortcut"
-                VerticalAlignment="Top" />
+        <StackPanel Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    VerticalAlignment="Top"
+                    IsVisible="{Binding IsCapturing}">
+          <Button Content="Clear"
+                  Command="{Binding ClearCommand}"
+                  LostFocus="KeySettingButton_LostFocus" />
+          <Button Content="Default"
+                  Command="{Binding ResetCommand}"
+                  LostFocus="KeySettingButton_LostFocus"
+                  ToolTip.Tip="Restore the default shortcut" />
+        </StackPanel>
       </Grid>
     </DataTemplate>
 

@@ -147,6 +147,7 @@ internal sealed partial class ShortcutSettingViewModel(
     {
         IsCapturing = capturing;
         SetValidationError(null);
+        OnPropertyChanged(nameof(IsCapturing));
         OnPropertyChanged(nameof(DisplayValue));
     }
 }

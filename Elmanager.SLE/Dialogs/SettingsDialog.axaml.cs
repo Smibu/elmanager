@@ -59,9 +59,13 @@ internal partial class SettingsDialog : BaseDialog<bool>
         button.Focus();
     }
 
-    private void KeySettingButton_LostFocus(object? sender, RoutedEventArgs e)
+    private void KeySettingButton_LostFocus(object? sender, FocusChangedEventArgs e)
     {
-        if (sender is Button button && ReferenceEquals(button.DataContext, _capturedKeySetting))
+        var focusStaysInRow = e.NewFocusedElement is Button newButton &&
+                              ReferenceEquals(newButton.DataContext, _capturedKeySetting);
+        if (!focusStaysInRow &&
+            sender is Button button &&
+            ReferenceEquals(button.DataContext, _capturedKeySetting))
         {
             CancelKeyCapture();
         }
