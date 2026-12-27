@@ -40,4 +40,22 @@ public static class SlePageExtensions
             Timeout = ConsoleMessageTimeout,
         });
     }
+
+    public static async Task RunAndWaitForTextDialog(this IPage page, Func<Task> action)
+    {
+        await page.RunAndWaitForConsoleMessageAsync(action, new PageRunAndWaitForConsoleMessageOptions
+        {
+            Predicate = message => message.Text == "Text dialog ready",
+            Timeout = ConsoleMessageTimeout,
+        });
+    }
+
+    public static async Task RunAndWaitForTextFont(this IPage page, string font, Func<Task> action)
+    {
+        await page.RunAndWaitForConsoleMessageAsync(action, new PageRunAndWaitForConsoleMessageOptions
+        {
+            Predicate = message => message.Text == $"Text font ready: {font}",
+            Timeout = ConsoleMessageTimeout,
+        });
+    }
 }

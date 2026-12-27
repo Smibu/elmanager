@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using AvaloniaDialogs.Views;
@@ -57,6 +58,12 @@ internal partial class TextToolDialog : BaseDialog<TextToolOptions>
     };
 
     public event Action<TextToolOptions>? OptionsChanged;
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => Console.WriteLine("Text dialog ready"));
+    }
 
     private void PopulateFonts()
     {
@@ -183,6 +190,7 @@ internal partial class TextToolDialog : BaseDialog<TextToolOptions>
         if (family == SelectedFamily && bold == Bold && italic == Italic)
         {
             RaiseChanged();
+            Console.WriteLine($"Text font ready: {family} {StyleName(bold, italic)}");
         }
     }
 

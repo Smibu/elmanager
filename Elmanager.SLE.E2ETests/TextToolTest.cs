@@ -12,8 +12,7 @@ public class TextToolTest : SleTest
         await Page.OpenAndWaitForFirstRender();
 
         await ClickTextTool();
-        await ClickLevelViewport(0.45, 0.40);
-        await Page.WaitForTimeoutAsync(200);
+        await Page.RunAndWaitForTextDialog(() => ClickLevelViewport(0.45, 0.40));
         await Page.Keyboard.PressAsync("ControlOrMeta+A");
         await Page.Keyboard.TypeAsync("First line");
         await Page.Keyboard.PressAsync("Enter");
@@ -21,9 +20,11 @@ public class TextToolTest : SleTest
 
         await Page.Keyboard.PressAsync("Tab");
         await Page.Keyboard.PressAsync("ControlOrMeta+A");
-        await Page.Keyboard.TypeAsync("Roboto");
-        await Page.Keyboard.PressAsync("Enter");
-        await Page.WaitForTimeoutAsync(3000);
+        await Page.RunAndWaitForTextFont("Roboto Regular", async () =>
+        {
+            await Page.Keyboard.TypeAsync("Roboto");
+            await Page.Keyboard.PressAsync("Enter");
+        });
 
         await Page.Keyboard.PressAsync("Tab");
         await Page.Keyboard.PressAsync("ControlOrMeta+A");
@@ -33,8 +34,7 @@ public class TextToolTest : SleTest
         await Page.Keyboard.PressAsync("Tab");
         await Page.Keyboard.PressAsync("Tab");
         await Page.Keyboard.PressAsync("Tab");
-        await Page.Keyboard.PressAsync("ArrowDown");
-        await Page.WaitForTimeoutAsync(2000);
+        await Page.RunAndWaitForTextFont("Roboto Bold", () => Page.Keyboard.PressAsync("ArrowDown"));
 
         await Page.Keyboard.PressAsync("Tab");
         for (var i = 0; i < 5; i++)
