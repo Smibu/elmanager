@@ -13,10 +13,9 @@ namespace Elmanager.SLE.Editor;
 
 public partial class MainView
 {
-    private HashSet<int>? _fadedObjects;
-    private HashSet<int>? _pendingFadedObjects;
     private Task? _playTask;
     private bool _exitFullscreenAfterPlaying;
+    private bool _isFullscreen;
 
     public bool IsPlaying => _playTask is not null;
 
@@ -57,12 +56,12 @@ public partial class MainView
             return;
         }
 
-        if (_playTask is not null)
+        if (_playTask is not null || ActiveView.Renderer is not { } renderer)
         {
             return;
         }
 
-        var playTask = PlayLevel(_renderer!);
+        var playTask = PlayLevel(ActiveView, renderer);
         _playTask = playTask;
         try
         {
@@ -74,19 +73,20 @@ public partial class MainView
         }
     }
 
-    private async Task PlayLevel(ElmaRenderer renderer)
+    private async Task PlayLevel(LevelView view, ElmaRenderer renderer)
     {
+        var zoom = view.Zoom;
         _playController.Settings = Settings.PlayingSettings;
         Focus();
         _playController.UpdateInputKeys(_keyboardState);
         SetPlayingUi();
 
-        var oldZoom = _zoomCtrl.ZoomLevel;
+        var oldZoom = zoom.ZoomLevel;
         var usePlayZoom = _playController.Settings.FollowDriverOption ==
                           FollowDriverOption.WhenPressingKey;
         if (usePlayZoom)
         {
-            _zoomCtrl.ZoomLevel = _playController.Settings.PlayZoomLevel;
+            zoom.ZoomLevel = _playController.Settings.PlayZoomLevel;
         }
 
         EnterPlayFullscreen();
@@ -98,10 +98,10 @@ public partial class MainView
         try
         {
             await _playController.BeginLoop(
-                _controller.Lev,
+                Controller.Lev,
                 renderer,
-                _zoomCtrl,
-                updateFadedObjects: QueueFadedObjects);
+                zoom,
+                updateFadedObjects: fadedObjects => view.PendingFadedObjects = [.. fadedObjects]);
         }
         catch (Exception ex)
         {
@@ -114,14 +114,14 @@ public partial class MainView
 
             if (usePlayZoom)
             {
-                _playController.Settings.PlayZoomLevel = _zoomCtrl.ZoomLevel;
-                _zoomCtrl.ZoomLevel = oldZoom;
+                _playController.Settings.PlayZoomLevel = zoom.ZoomLevel;
+                zoom.ZoomLevel = oldZoom;
             }
 
             SetStoppedUi();
             ExitPlayFullscreen();
             RedrawScene();
-            await Settings.Save();
+            await SaveSettings();
         }
     }
 
@@ -213,25 +213,26 @@ public partial class MainView
         EditorToolPanel.IsVisible = showEditorChrome;
         ExceptionNotificationList.IsVisible = showEditorChrome;
 
+        _isFullscreen = fullscreen;
+        UpdateViews();
+
         Grid.SetColumn(ViewportDropTarget, fullscreen ? 0 : 1);
         Grid.SetColumnSpan(ViewportDropTarget, fullscreen ? 2 : 1);
-        GlViewport.Focus();
+        ActiveView.Surface.Focus();
     }
 
-    private void QueueFadedObjects(HashSet<int> fadedObjects) => _pendingFadedObjects = [.. fadedObjects];
-
-    private void ApplyFadedObjects(bool applesUpdated)
+    private static void ApplyFadedObjects(LevelView view, bool applesUpdated)
     {
-        if (_pendingFadedObjects is { } fadedObjects)
+        if (view.PendingFadedObjects is { } fadedObjects)
         {
-            _fadedObjects = fadedObjects;
-            _pendingFadedObjects = null;
+            view.FadedObjects = fadedObjects;
+            view.PendingFadedObjects = null;
             applesUpdated = true;
         }
 
-        if (applesUpdated && _fadedObjects is not null)
+        if (applesUpdated && view.FadedObjects is not null)
         {
-            _renderer!.UpdateFadedObjects(_controller.Lev, _fadedObjects);
+            view.Renderer!.UpdateFadedObjects(view.Document.Controller.Lev, view.FadedObjects);
         }
     }
 }

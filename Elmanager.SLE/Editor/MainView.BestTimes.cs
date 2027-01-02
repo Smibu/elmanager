@@ -7,7 +7,7 @@ public partial class MainView
 {
     private void UpdateBestTimesUi()
     {
-        var top10 = _controller.Lev.Top10;
+        var top10 = Controller.Lev.Top10;
         if (top10.IsEmpty)
         {
             BestTimeLabel.Text = "";
@@ -23,5 +23,5 @@ public partial class MainView
     }
 
     private async void OnLevelPropertiesClick(object? sender, RoutedEventArgs e) =>
-        await new LevelPropertiesDialog(_controller.Lev).ShowAsync();
+        await new LevelPropertiesDialog(Controller.Lev).ShowAsync();
 }

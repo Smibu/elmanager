@@ -974,11 +974,11 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
     }
 
     public void DrawEditorScene(ElmaRenderer renderer, ElmaCamera cam, SceneSettings sceneSettings,
-        LevelEditorSettings settings, PlayController playController,
-        IEditorTool currentTool, HighlightTarget? currentHighlight,
+        LevelEditorSettings settings, PlayController? playController,
+        IEditorTool? currentTool, HighlightTarget? currentHighlight,
         int viewWidth, int viewHeight, Func<Vector> getMouseCoordinates)
     {
-        var jf = playController.Playing && playController.FollowDriver
+        var jf = playController is { Playing: true, FollowDriver: true }
             ? cam.FixJitter(viewWidth, viewHeight)
             : new Vector();
         renderer.DrawScene(cam, 0, sceneSettings);
@@ -1048,7 +1048,7 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
             }
         }
 
-        if (playController.ActiveDriver is { } driver)
+        if (playController?.ActiveDriver is { } driver)
         {
             cam.CenterX += jf.X;
             cam.CenterY += jf.Y;
@@ -1085,13 +1085,13 @@ public class LevelEditorController<TEditorLev>(ILevelEditor levelEditor, TEditor
                 case HighlightTarget.GraphicElementTarget gt:
                     renderer.DrawGraphicElementFrame(gt.GraphicElement, settings.RenderingSettings, settings.RenderingSettings.HighlightColor);
                     break;
-                case HighlightTarget.PlayerTarget when playController.ActiveDriver is { } highlightedDriver:
+                case HighlightTarget.PlayerTarget when playController?.ActiveDriver is { } highlightedDriver:
                     renderer.DrawPoint(highlightedDriver.Body.Location, settings.RenderingSettings.HighlightColor);
                     break;
             }
         }
 
-        currentTool.ExtraRendering();
+        currentTool?.ExtraRendering();
 
         renderer.DrawSelection(settings.RenderingSettings.SelectionColor);
 

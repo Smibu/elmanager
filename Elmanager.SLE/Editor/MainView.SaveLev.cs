@@ -22,40 +22,48 @@ public partial class MainView
         new("Scalable Vector Graphics") { Patterns = ["*.svg"], MimeTypes = ["image/svg+xml"] };
 
     private static string AutosaveDir => OperatingSystem.IsBrowser() ? "/sle" : AppContext.BaseDirectory;
-    private static string AutosavePath => Path.Combine(AutosaveDir, "sle_autosave.lev");
 
     private void UpdateSaveButtons()
     {
-        var enable = Settings.SaveState is LevSaveState.Unsaved or LevSaveState.New;
+        var enable = ActiveDocument.SaveState is LevSaveState.Unsaved or LevSaveState.New;
         SaveButton.IsEnabled = enable;
         SaveMenuItem.IsEnabled = enable;
 
-        var hasLevelFile = _controller.EditorLev.StorageFile != null;
+        var hasLevelFile = Controller.EditorLev.StorageFile != null;
         RenameButton.IsEnabled = hasLevelFile;
         DeleteButton.IsEnabled = hasLevelFile;
         DeleteLevMenuItem.IsEnabled = hasLevelFile;
     }
 
-    private void OnTitleTextChanged(object? sender, TextChangedEventArgs e)
+    private void OnTitleTextChanged(object? sender, TextChangedEventArgs e) => CommitTitle();
+
+    private void CommitTitle()
     {
-        if (TitleBox.Text == _controller.Lev.Title)
+        var title = TitleBox.Text ?? "";
+        if (title == ActiveDocument.Title)
         {
             return;
         }
 
-        Settings.SaveState = LevSaveState.Unsaved;
+        ActiveDocument.Title = title;
+        if (title == Controller.Lev.Title)
+        {
+            return;
+        }
+
+        ActiveDocument.SaveState = LevSaveState.Unsaved;
         UpdateSaveButtons();
         UpdateAppTitle();
     }
 
-    private async Task Autosave()
+    private async Task Autosave(LevelDocument document)
     {
         try
         {
             Directory.CreateDirectory(AutosaveDir);
             {
-                await using var stream = new FileStream(AutosavePath, FileMode.Create);
-                await _controller.Lev.SaveToStreamAsync(stream, false);
+                await using var stream = new FileStream(GetAutosavePath(document.AutosaveFile), FileMode.Create);
+                await document.Controller.Lev.SaveToStreamAsync(stream, false);
             }
             if (OperatingSystem.IsBrowser())
             {
@@ -68,9 +76,9 @@ public partial class MainView
         }
     }
 
-    private void OnSaveAsClick(object? sender, RoutedEventArgs e) => _ = SaveAs();
+    private void OnSaveAsClick(object? sender, RoutedEventArgs e) => _ = SaveAs(ActiveDocument);
 
-    private async Task SaveAs()
+    private async Task SaveAs(LevelDocument document)
     {
         using var levelFolder = await OpenLevelFolder();
         var levelFiles = levelFolder == null
@@ -87,7 +95,7 @@ public partial class MainView
         });
         if (file != null)
         {
-            await SaveToStorageFile(file, true);
+            await SaveToStorageFile(document, file, true);
         }
     }
 
@@ -137,36 +145,38 @@ public partial class MainView
         return levelFiles;
     }
 
-    private void OnSaveClick(object? sender, RoutedEventArgs e) => _ = Save();
+    private void OnSaveClick(object? sender, RoutedEventArgs e) => _ = Save(ActiveDocument);
 
-    private async Task Save()
+    private async Task Save(LevelDocument document)
     {
-        if (_controller.EditorLev.StorageFile != null)
+        if (document.Controller.EditorLev.StorageFile is { } storageFile)
         {
-            await SaveToStorageFile(_controller.EditorLev.StorageFile, true);
+            await SaveToStorageFile(document, storageFile, true);
             return;
         }
 
-        await SaveAs();
+        await SaveAs(document);
     }
 
-    private async Task SaveToStorageFile(IStorageFile storageFile, bool saveAsFresh)
+    private async Task SaveToStorageFile(LevelDocument document, IStorageFile storageFile, bool saveAsFresh)
     {
+        var controller = document.Controller;
         try
         {
-            _controller.Lev.Title = TitleBox.Text ?? "New level";
+            CommitTitle();
+            controller.Lev.Title = document.Title;
             {
                 await using var stream = await storageFile.OpenWriteAsync();
-                await _controller.Lev.SaveToStreamAsync(stream, saveAsFresh);
+                await controller.Lev.SaveToStreamAsync(stream, saveAsFresh);
             }
             if (saveAsFresh)
             {
                 UpdateBestTimesUi();
             }
 
-            _controller.MarkSaved();
-            _controller.SetNotModified();
-            _controller.SetEditorLev(_controller.EditorLev with { StorageFile = storageFile });
+            controller.MarkSaved();
+            controller.SetNotModified();
+            controller.SetEditorLev(controller.EditorLev with { StorageFile = storageFile });
             if (saveAsFresh)
             {
                 InvalidateLevelFileCache();
@@ -175,13 +185,14 @@ public partial class MainView
             var bookmarkId = await storageFile.SaveBookmarkAsync();
             if (bookmarkId != null)
             {
-                Settings.SavedFile = new Bookmark(storageFile.Name, bookmarkId);
+                document.SavedFile = new Bookmark(storageFile.Name, bookmarkId);
             }
 
-            Settings.SaveState = LevSaveState.Saved;
+            document.SaveState = LevSaveState.Saved;
+            UpdateHeader(document);
             UpdateSaveButtons();
             UpdateAppTitle();
-            await Settings.Save();
+            await SaveSettings();
         }
         catch (Exception ex)
         {
@@ -193,7 +204,7 @@ public partial class MainView
     {
         try
         {
-            var levelFileName = _controller.EditorLev.StorageFile?.Name ?? "Untitled";
+            var levelFileName = Controller.EditorLev.StorageFile?.Name ?? "Untitled";
             var file = await Top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Save Level as Picture",
@@ -219,7 +230,7 @@ public partial class MainView
             if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
             {
                 var svgBytes =
-                    Encoding.UTF8.GetBytes(SvgExporter.CreateSvg(_controller.Lev, Settings.RenderingSettings));
+                    Encoding.UTF8.GetBytes(SvgExporter.CreateSvg(Controller.Lev, Settings.RenderingSettings));
                 await stream.WriteAsync(svgBytes);
             }
             else
@@ -237,35 +248,38 @@ public partial class MainView
 
     private async Task SavePng(Stream stream)
     {
-        var renderer = _renderer ?? throw new InvalidOperationException("The renderer is not ready.");
+        var renderer = ActiveView.Renderer ?? throw new InvalidOperationException("The renderer is not ready.");
         var snapshotSettings = Settings.RenderingSettings.Clone();
         snapshotSettings.SmoothZoomEnabled = false;
-        var zoomLevel = _zoomCtrl.ZoomLevel;
-        var centerX = _zoomCtrl.CenterX;
-        var centerY = _zoomCtrl.CenterY;
+        var view = ActiveView;
+        var zoom = view.Zoom;
+        var zoomLevel = zoom.ZoomLevel;
+        var centerX = zoom.CenterX;
+        var centerY = zoom.CenterY;
         byte[]? pngBytes = null;
 
-        await RunOnRenderThread(() =>
+        await view.RunOnRenderThread(() =>
         {
             try
             {
                 pngBytes = renderer.GetSnapShotPngBytes(
-                    _zoomCtrl, snapshotSettings, _controller.Lev, DrawEditorScene);
+                    zoom, snapshotSettings, view.Document.Controller.Lev,
+                    (width, height) => DrawEditorScene(view, width, height));
             }
             finally
             {
-                _zoomCtrl.ZoomLevel = zoomLevel;
-                _zoomCtrl.CenterX = centerX;
-                _zoomCtrl.CenterY = centerY;
+                zoom.ZoomLevel = zoomLevel;
+                zoom.CenterX = centerX;
+                zoom.CenterY = centerY;
             }
         });
         await stream.WriteAsync(pngBytes ??
                                 throw new InvalidOperationException("The renderer did not produce a PNG image."));
     }
 
-    private async Task<bool> ConfirmDiscardUnsavedChanges()
+    private async Task<bool> ConfirmDiscardUnsavedChanges(LevelDocument document)
     {
-        if (Settings.SaveState is LevSaveState.Saved or LevSaveState.New)
+        if (document.SaveState is LevSaveState.Saved or LevSaveState.New)
         {
             return true;
         }
@@ -285,8 +299,8 @@ public partial class MainView
 
         if (result.Value == ThreefoldDialog.ButtonType.Positive)
         {
-            await Save();
-            return Settings.SaveState == LevSaveState.Saved;
+            await Save(document);
+            return document.SaveState == LevSaveState.Saved;
         }
 
         return true;

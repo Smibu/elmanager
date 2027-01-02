@@ -112,6 +112,10 @@ public partial class LevelEditorSettings
     public bool EnableStartPositionFeature { get; set; } = true;
     [JsonPropertyName("SaveState")]
     public LevSaveState SaveState { get; set; }
+    [JsonPropertyName("OpenTabs")]
+    public List<OpenTab> OpenTabs { get; set => field = value ?? []; } = [];
+    [JsonPropertyName("Layout")]
+    public SavedLayout? Layout { get; set; }
     [JsonPropertyName("NonChromiumWarningShown")]
     public bool NonChromiumWarningShown { get; set; }
     [JsonPropertyName("Shortcuts")]

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -68,7 +69,8 @@ public partial class MainView
                 return;
             }
 
-            var currentFile = _controller.EditorLev.StorageFile;
+            var tab = ActiveTab;
+            var currentFile = tab.Document.Controller.EditorLev.StorageFile;
             var currentFileName = currentFile?.Name;
             var currentIndex = currentFile == null
                 ? -1
@@ -85,7 +87,7 @@ public partial class MainView
                     ? (currentIndex - 1 + levels.Count) % levels.Count
                     : (currentIndex + 1) % levels.Count;
 
-            if (!await ConfirmDiscardUnsavedChanges())
+            if (!await ConfirmReplace(tab))
             {
                 return;
             }
@@ -105,7 +107,7 @@ public partial class MainView
                 target.StorageFile = targetFile;
             }
 
-            await OpenLevelFromStorageFile(targetFile);
+            await OpenLevelInTab(tab, targetFile);
         }
         catch (Exception ex)
         {
@@ -153,13 +155,13 @@ public partial class MainView
 
     private void InvalidateLevelFileCache()
     {
-        var currentFile = _controller.EditorLev.StorageFile;
+        var openFiles = Documents.Select(document => document.Controller.EditorLev.StorageFile).ToList();
         if (_levelFileCache is { } cache)
         {
             foreach (var level in cache.Files)
             {
                 if (level.StorageFile != null &&
-                    !ReferenceEquals(level.StorageFile, currentFile))
+                    !openFiles.Contains(level.StorageFile))
                 {
                     level.StorageFile.Dispose();
                 }
@@ -185,10 +187,10 @@ public partial class MainView
         return levels;
     }
 
-    private async Task TryRestoreLastLevel()
+    private async Task<(SleEditorLev Lev, LevSaveState SaveState)?> LoadSavedTab(OpenTab savedTab)
     {
         IStorageFile? storageFile = null;
-        var bookmark = Settings.SavedFile;
+        var bookmark = savedTab.SavedFile;
         if (bookmark != null)
         {
             try
@@ -205,18 +207,18 @@ public partial class MainView
                                bookmark != null &&
                                await bookmark.HasFileReadPermissionAsync();
 
-        if (Settings.SaveState == LevSaveState.Saved &&
+        if (savedTab.SaveState == LevSaveState.Saved &&
             canReadSavedFile &&
             storageFile != null &&
-            await OpenLevelFromStorageFile(storageFile))
+            await TryReadLevel(storageFile) is { } savedLevel)
         {
-            return;
+            return (new SleEditorLev(savedLevel, storageFile), LevSaveState.Saved);
         }
 
         try
         {
-            await OpenLevelFromPath(AutosavePath, storageFile, Settings.SaveState);
-            return;
+            var autosavedLevel = await ReadLevelFromPath(GetAutosavePath(savedTab.AutosaveFile));
+            return (new SleEditorLev(autosavedLevel, storageFile), savedTab.SaveState);
         }
         catch (FileNotFoundException)
         {
@@ -226,22 +228,12 @@ public partial class MainView
             LogException(ex, "Could not load the autosaved level.");
         }
 
-        if (canReadSavedFile && storageFile != null)
+        if (canReadSavedFile && storageFile != null && await TryReadLevel(storageFile) is { } level)
         {
-            try
-            {
-                if (await OpenLevelFromStorageFile(storageFile))
-                {
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                LogException(ex, "Could not load the last-opened level.");
-            }
+            return (new SleEditorLev(level, storageFile), LevSaveState.Saved);
         }
 
-        await InitializeLevel(await CreateBlankLevel(), LevSaveState.New);
+        return null;
     }
 
     private void InitializeInternalMenu()
@@ -264,7 +256,8 @@ public partial class MainView
 
     private async Task OpenInternalLevel(int index)
     {
-        if (!await ConfirmDiscardUnsavedChanges())
+        var tab = ActiveTab;
+        if (!await ConfirmReplace(tab))
         {
             return;
         }
@@ -273,14 +266,14 @@ public partial class MainView
         var cacheFile = Path.Combine(AutosaveDir, $"int{index + 1:D2}.lev");
         try
         {
-            await OpenLevelFromPath(cacheFile, null, LevSaveState.New);
+            await OpenInternalLevelFile(tab, cacheFile);
         }
         catch (FileNotFoundException)
         {
             var bytes = await Http.GetByteArrayAsync($"https://api.elma.online/dl/level/{levelId}");
             Directory.CreateDirectory(AutosaveDir);
             await File.WriteAllBytesAsync(cacheFile, bytes);
-            await OpenLevelFromPath(cacheFile, null, LevSaveState.New);
+            await OpenInternalLevelFile(tab, cacheFile);
         }
         catch (Exception ex)
         {
@@ -288,20 +281,25 @@ public partial class MainView
         }
     }
 
-    private async Task<bool> OpenLevelFromStorageFile(IStorageFile storageFile)
+    private Task<bool> OpenLevelInTab(LevelTab tab, IStorageFile storageFile) =>
+        OpenLevelFromStorageFile(storageFile, lev => ReplaceLevel(tab, lev, LevSaveState.Saved));
+
+    private async Task<bool> OpenLevelFromStorageFile(
+        IStorageFile storageFile, Func<SleEditorLev, Task<LevelDocument>> showLevel)
     {
+        if (await TryReadLevel(storageFile) is not { } level)
+        {
+            return false;
+        }
+
         try
         {
-            await using var stream = await storageFile.OpenReadAsync();
-            using var mem = new MemoryStream();
-            await stream.CopyToAsync(mem);
-            mem.Position = 0;
-            await OpenLevelFromStream(mem, storageFile, LevSaveState.Saved);
+            var document = await showLevel(new SleEditorLev(level, storageFile));
             var bookmarkId = await storageFile.SaveBookmarkAsync();
-            Settings.SavedFile = bookmarkId is null
+            document.SavedFile = bookmarkId is null
                 ? null
                 : new Bookmark(storageFile.Name, bookmarkId);
-            await Settings.Save();
+            await SaveSettings();
             return true;
         }
         catch (Exception ex)
@@ -311,33 +309,33 @@ public partial class MainView
         }
     }
 
-    private async Task OpenLevelFromPath(
-        string path,
-        IStorageFile? storageFile,
-        LevSaveState initialSaveState)
+    private async Task<Level?> TryReadLevel(IStorageFile storageFile)
     {
-        Level lev;
-        await using (var stream = File.OpenRead(path))
+        try
         {
-            lev = Level.FromStream(stream);
+            await using var stream = await storageFile.OpenReadAsync();
+            using var mem = new MemoryStream();
+            await stream.CopyToAsync(mem);
+            mem.Position = 0;
+            return Level.FromStream(mem);
         }
-
-        await OpenLevel(lev, storageFile, initialSaveState);
+        catch (Exception ex)
+        {
+            LogException(ex, $"Could not open \"{storageFile.Name}\".");
+            return null;
+        }
     }
 
-    private Task OpenLevelFromStream(
-        Stream mem,
-        IStorageFile? storageFile,
-        LevSaveState initialSaveState) =>
-        OpenLevel(Level.FromStream(mem), storageFile, initialSaveState);
-
-    private async Task OpenLevel(
-        Level lev,
-        IStorageFile? storageFile,
-        LevSaveState initialSaveState)
+    private static async Task<Level> ReadLevelFromPath(string path)
     {
-        await InitializeLevel(new SleEditorLev(lev, storageFile), initialSaveState);
-        await Settings.Save();
+        await using var stream = File.OpenRead(path);
+        return Level.FromStream(stream);
+    }
+
+    private async Task OpenInternalLevelFile(LevelTab tab, string path)
+    {
+        await ReplaceLevel(tab, new SleEditorLev(await ReadLevelFromPath(path), null), LevSaveState.New);
+        await SaveSettings();
     }
 
     private async Task<SleEditorLev> CreateBlankLevel()
@@ -379,55 +377,133 @@ public partial class MainView
         return new SleEditorLev(level, null);
     }
 
-    private async Task InitializeLevel(SleEditorLev lev, LevSaveState initialSaveState)
+    private async Task<LevelDocument> ReplaceLevel(LevelTab tab, SleEditorLev lev, LevSaveState saveState)
     {
-        lev.Lev.UpdateGrass(Settings.RenderingSettings.GrassZoom);
+        if (!IsOpenElsewhere(tab))
+        {
+            return await InitializeLevel(tab.Document, lev, saveState);
+        }
+
+        var view = FindViewOf(tab);
+        var document = await AddTab(view ?? ActiveView, lev, saveState);
+        if (view is not null)
+        {
+            await RemoveTab(view, tab);
+            await SaveSettings();
+        }
+
+        return document;
+    }
+
+    private async Task<LevelDocument> InitializeLevel(
+        LevelDocument document, SleEditorLev lev, LevSaveState saveState)
+    {
+        await ShowDocument(document);
+        if (!ReferenceEquals(document, ActiveDocument))
+        {
+            return document;
+        }
+
         await StopPlaying();
         await _playController.NotifyLevelChanged();
-        _controller.SetEditorLev(lev);
+        LeaveCurrentTool();
+        lock (_levelModificationLock)
+        {
+            SetDocumentLevel(document, lev, saveState);
+            foreach (var tab in _views.SelectMany(view => view.Tabs)
+                         .Where(tab => ReferenceEquals(tab.Document, document)))
+            {
+                tab.ParkedZoom = null;
+            }
+
+            foreach (var view in ActiveDocumentViews)
+            {
+                view.PendingZoomFill = true;
+            }
+        }
+
+        TitleBox.Text = document.Title;
+        InvalidateActiveLevel();
+        _currentTool.Activate();
+        await Autosave(document);
+        await RefreshLevelUi();
+        return document;
+    }
+
+    private void SetDocumentLevel(LevelDocument document, SleEditorLev lev, LevSaveState saveState)
+    {
+        lev.Lev.UpdateGrass(Settings.RenderingSettings.GrassZoom);
+        document.Controller.SetEditorLev(lev);
+        document.Controller.ClearHistory();
+        document.Title = lev.Lev.Title;
+        document.SaveState = saveState;
+        if (lev.StorageFile == null)
+        {
+            document.SavedFile = null;
+        }
+
+        UpdateHeader(document);
+    }
+
+    private async Task RefreshLevelUi()
+    {
         PlayTimeLabel.Text = "";
         UpdateBestTimesUi();
         SetStoppedUi();
-        if (lev.StorageFile == null)
-        {
-            Settings.SavedFile = null;
-        }
-
-        await Autosave();
-        Settings.SaveState = initialSaveState;
         UpdateSaveButtons();
         UpdateAppTitle();
-
-        _pendingSettingsUpdate = true;
-        _pendingZoomFill = true;
-
-        _controller.ClearHistory();
         UpdateUndoRedo();
-        _currentTool.Activate();
         UpdateToolHelp();
         UpdateSelectionInfo();
-        TitleBox.Text = _controller.Lev.Title;
+        UpdateZoomLabel();
+        TitleBox.Text = ActiveDocument.Title;
         await RefreshLgrUi();
     }
 
     private async void OnOpenClick(object? sender, RoutedEventArgs e)
     {
-        if (!await ConfirmDiscardUnsavedChanges())
+        var tab = ActiveTab;
+        if (!await ConfirmReplace(tab))
         {
             return;
         }
 
-        var files = await Top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Open level",
-            AllowMultiple = false,
-            FileTypeFilter = [LevelFileTypes.LevType]
-        });
+        var files = await PickLevelFiles("Open level", false);
         if (files.Count > 0)
         {
-            await OpenLevelFromStorageFile(files[0]);
+            await OpenLevelInTab(tab, files[0]);
         }
     }
+
+    private async void OnOpenInNewTabClick(object? sender, RoutedEventArgs e)
+    {
+        foreach (var file in await PickLevelFiles("Open in new tab", true))
+        {
+            if (FindDocumentWithFile(file) is { } document)
+            {
+                await ShowTab(ActiveView, GetOrAddTab(ActiveView, document));
+            }
+            else
+            {
+                await OpenLevelFromStorageFile(
+                    file, lev => AddTab(ActiveView, lev, LevSaveState.Saved));
+            }
+        }
+    }
+
+    private Task<IReadOnlyList<IStorageFile>> PickLevelFiles(string title, bool allowMultiple) =>
+        Top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = allowMultiple,
+            FileTypeFilter = [LevelFileTypes.LevType]
+        });
+
+    private LevelDocument? FindDocumentWithFile(IStorageFile file) =>
+        file.TryGetLocalPath() is { } path
+            ? Documents.FirstOrDefault(
+                document => document.Controller.EditorLev.StorageFile?.TryGetLocalPath() == path)
+            : null;
 
     private sealed class LevelFileEntry(string name, IStorageFile? storageFile)
     {

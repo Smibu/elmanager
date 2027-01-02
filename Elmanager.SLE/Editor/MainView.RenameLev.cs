@@ -13,7 +13,8 @@ public partial class MainView
 {
     private async void OnRenameLevClick(object? sender, RoutedEventArgs e)
     {
-        var storageFile = _controller.EditorLev.StorageFile;
+        var document = ActiveDocument;
+        var storageFile = document.Controller.EditorLev.StorageFile;
         if (storageFile == null)
         {
             return;
@@ -26,10 +27,10 @@ public partial class MainView
             return;
         }
 
-        await RenameLevelFile(storageFile, $"{result.Value}.lev");
+        await RenameLevelFile(document, storageFile, $"{result.Value}.lev");
     }
 
-    private async Task RenameLevelFile(IStorageFile storageFile, string newFileName)
+    private async Task RenameLevelFile(LevelDocument document, IStorageFile storageFile, string newFileName)
     {
         IStorageFile renamedFile;
         try
@@ -43,7 +44,7 @@ public partial class MainView
         }
 
         InvalidateLevelFileCache();
-        _controller.SetEditorLev(_controller.EditorLev with { StorageFile = renamedFile });
+        document.Controller.SetEditorLev(document.Controller.EditorLev with { StorageFile = renamedFile });
         storageFile.Dispose();
         UpdateSaveButtons();
         UpdateAppTitle();
@@ -51,10 +52,10 @@ public partial class MainView
         try
         {
             var bookmarkId = await renamedFile.SaveBookmarkAsync();
-            Settings.SavedFile = bookmarkId is null
+            document.SavedFile = bookmarkId is null
                 ? null
                 : new Bookmark(renamedFile.Name, bookmarkId);
-            await Settings.Save();
+            await SaveSettings();
         }
         catch (Exception ex)
         {

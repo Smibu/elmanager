@@ -48,7 +48,7 @@ public partial class MainView
             return;
         }
 
-        if (ReferenceEquals(clicked, PictureButton) && _renderer?.OpenGlLgr == null)
+        if (ReferenceEquals(clicked, PictureButton) && ActiveView.Renderer?.OpenGlLgr == null)
         {
             await RejectToolSelection(clicked, "an LGR", "picture");
             return;
@@ -60,7 +60,7 @@ public partial class MainView
             return;
         }
 
-        GlViewport.Focus();
+        ActiveView.Surface.Focus();
 
         if (clicked.IsChecked == false)
         {

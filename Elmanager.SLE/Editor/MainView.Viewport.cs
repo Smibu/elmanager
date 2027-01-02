@@ -1,15 +1,12 @@
 using System;
-using System.Threading.Tasks;
+using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Input;
-using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Elmanager.LevelEditor;
 using Elmanager.LevelEditor.Input;
 using Elmanager.Rendering;
 using Elmanager.SLE.Platform;
-using Elmanager.SLE.Platform.OpenGL;
-using Vector = Elmanager.Geometry.Vector;
 
 namespace Elmanager.SLE.Editor;
 
@@ -17,7 +14,6 @@ public partial class MainView
 {
     private readonly AvaloniaGraphicsContext _glContext = new();
 
-    private CompositionCustomVisual? _glVisual;
     private bool _pendingViewportReveal;
 
     private void RevealViewportAfterNextRender()
@@ -26,35 +22,60 @@ public partial class MainView
         RedrawScene();
     }
 
-    private void OnViewportPointerPressed(object? sender, PointerPressedEventArgs e)
+    private LevelView CreateView(LevelTab tab)
     {
-        GlViewport.Focus();
-        if (_renderer == null)
+        var view = new LevelView(tab, DoRenderScene);
+        var surface = view.Surface;
+        surface.PointerMoved += (_, e) => OnViewportPointerMoved(view, e);
+        surface.PointerPressed += (_, e) => OnViewportPointerPressed(view, e);
+        surface.PointerReleased += (_, _) => OnViewportPointerReleased(view);
+        surface.PointerExited += (_, e) => OnViewportPointerExited(view, e);
+        surface.PointerWheelChanged += (_, e) => OnViewportPointerWheelChanged(view, e);
+        surface.AttachedToVisualTree += (_, _) => view.CreateVisual();
+        surface.DetachedFromVisualTree += (_, _) => OnViewportDetached(view);
+        ConnectTabStrip(view);
+        return view;
+    }
+
+    private void OnViewportPointerPressed(LevelView view, PointerPressedEventArgs e)
+    {
+        view.Surface.Focus();
+        e.Handled = true;
+        if (view.Renderer == null)
         {
             return;
         }
 
-        var point = e.GetCurrentPoint(GlViewport);
-        var p = ScreenToWorld(point.Position);
-        _lastMouseCoords = p;
+        var wasActive = ReferenceEquals(view, ActiveView);
+        if (!wasActive)
+        {
+            _ = SwitchTo(view, view.Tab);
+            if (!ReferenceEquals(view, ActiveView))
+            {
+                return;
+            }
+        }
+
+        var point = e.GetCurrentPoint(view.Surface);
+        var p = view.ScreenToWorld(point.Position);
+        view.LastMouseCoords = p;
         lock (_levelModificationLock)
         {
-            _currentTool.MouseMove(p);
+            SetPendingModification(_currentTool.MouseMove(p));
         }
 
         var props = point.Properties;
         if (props.IsMiddleButtonPressed)
         {
-            if (_keyboardState.IsKeyDown(ModifierKey.LeftCtrl))
-            {
-                _viewportDrag = new ViewportDrag.DraggingGrid(p, _sceneSettings.GridOffset);
-            }
-            else
-            {
-                _viewportDrag = new ViewportDrag.PanningScreen(p);
-            }
+            view.Drag = _keyboardState.IsKeyDown(ModifierKey.LeftCtrl)
+                ? new ViewportDrag.DraggingGrid(p, view.Document.SceneSettings.GridOffset)
+                : new ViewportDrag.PanningScreen(p);
+            return;
+        }
 
-            e.Handled = true;
+        if (!wasActive)
+        {
+            RedrawScene();
             return;
         }
 
@@ -66,27 +87,30 @@ public partial class MainView
         SetPendingModification(mod);
         UpdateToolHelp();
         RedrawScene();
-        e.Handled = true;
     }
 
-    private void OnViewportPointerMoved(object? sender, PointerEventArgs e)
+    private void OnViewportPointerMoved(LevelView view, PointerEventArgs e)
     {
-        if (_renderer == null || _pendingSettingsUpdate)
+        if (view.Renderer == null || view.PendingSettingsUpdate)
         {
             return;
         }
 
-        _hasFocus = true;
-        var point = e.GetCurrentPoint(GlViewport);
-        var p = ScreenToWorld(point.Position);
-        _lastMouseCoords = p;
+        var p = view.ScreenToWorld(e.GetCurrentPoint(view.Surface).Position);
+        view.LastMouseCoords = p;
 
         MouseXLabel.Text = $"X: {p.X:F3}";
         MouseYLabel.Text = $"Y: {p.Y:F3}";
 
-        if (_viewportDrag is { } drag)
+        if (!ReferenceEquals(view, ActiveView))
         {
-            _controller.HandleDragMove(p, drag, _sceneSettings, Settings.LockGrid, _zoomCtrl);
+            return;
+        }
+
+        view.HasFocus = true;
+        if (view.Drag is { } drag)
+        {
+            Controller.HandleDragMove(p, drag, view.Document.SceneSettings, Settings.LockGrid, view.Zoom);
         }
 
         lock (_levelModificationLock)
@@ -94,26 +118,33 @@ public partial class MainView
             var mod = _currentTool.MouseMove(p);
             SetPendingModification(mod);
         }
+
         UpdateToolHelp();
         RedrawScene();
     }
 
-    private void OnViewportPointerReleased(object? sender, PointerReleasedEventArgs e)
+    private void OnViewportPointerReleased(LevelView view)
     {
-        _currentTool.MouseUp();
-        UpdateToolHelp();
-        _viewportDrag = null;
-        RedrawScene();
-    }
-
-    private void OnViewportPointerExited(object? sender, PointerEventArgs e)
-    {
-        if (new Rect(GlViewport.Bounds.Size).Contains(e.GetPosition(GlViewport)))
+        if (!ReferenceEquals(view, ActiveView))
         {
             return;
         }
 
-        _hasFocus = false;
+        _currentTool.MouseUp();
+        UpdateToolHelp();
+        view.Drag = null;
+        RedrawScene();
+    }
+
+    private void OnViewportPointerExited(LevelView view, PointerEventArgs e)
+    {
+        if (!ReferenceEquals(view, ActiveView) ||
+            new Rect(view.Surface.Bounds.Size).Contains(e.GetPosition(view.Surface)))
+        {
+            return;
+        }
+
+        view.HasFocus = false;
         _cursorManager.ChangeToDefaultCursorIfHand();
         var mod = _currentTool.MouseOutOfEditor();
         SetPendingModification(mod);
@@ -121,37 +152,24 @@ public partial class MainView
         RedrawScene();
     }
 
-    private void OnViewportPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    private void OnViewportPointerWheelChanged(LevelView view, PointerWheelEventArgs e)
     {
-        if (_renderer == null)
-        {
-            return;
-        }
-
         var delta = e.Delta.Y;
-        if (delta == 0)
+        if (view.Renderer == null || delta == 0)
         {
             return;
         }
 
-        _controller.MouseWheelZoom((long)(delta * 120), _lastMouseCoords, _zoomCtrl, _sceneSettings, Settings,
-            _renderer);
-        ZoomLabel.Content = $"Zoom: {_zoomCtrl.ZoomLevel:F3}";
-        RedrawScene();
+        view.Document.Controller.MouseWheelZoom((long)(delta * 120), view.LastMouseCoords, view.Zoom,
+            view.Document.SceneSettings, Settings, view.Renderer);
+        UpdateZoomLabel();
+        view.Redraw();
         e.Handled = true;
     }
 
-    private void OnViewportAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    private async void OnViewportDetached(LevelView view)
     {
-        var visual = ElementComposition.GetElementVisual(GlViewport);
-        _glVisual = visual!.Compositor.CreateCustomVisual(new GlVisualHandler(DoRenderScene));
-        ElementComposition.SetElementChildVisual(GlViewport, _glVisual);
-        UpdateVisualSize();
-    }
-
-    private async void OnViewportDetached(object? sender, VisualTreeAttachmentEventArgs e)
-    {
-        if (IsPlaying)
+        if (IsPlaying && ReferenceEquals(view, ActiveView))
         {
             try
             {
@@ -163,96 +181,76 @@ public partial class MainView
             }
         }
 
-        _glVisual?.SendHandlerMessage(new GlVisualHandler.DisposeMessage(_renderer!));
-        _glVisual = null;
-        ElementComposition.SetElementChildVisual(GlViewport, null);
+        lock (_levelModificationLock)
+        {
+            view.DisposeVisual();
+        }
     }
 
-    private Vector ScreenToWorld(Point screenPos)
-    {
-        if (_renderer == null)
-        {
-            return new Vector();
-        }
-
-        var viewportSize = GlViewport.Bounds.Size;
-        if (viewportSize.Width < 1 || viewportSize.Height < 1)
-        {
-            return new Vector();
-        }
-
-        var cam = _zoomCtrl.Cam;
-        var aspectRatio = viewportSize.Width / viewportSize.Height;
-        var bounds = cam.GetBounds(aspectRatio);
-
-        var worldX = bounds.XMin + (screenPos.X / viewportSize.Width * (bounds.XMax - bounds.XMin));
-        var worldY = bounds.YMax - (screenPos.Y / viewportSize.Height * (bounds.YMax - bounds.YMin));
-
-        return new Vector(worldX, worldY);
-    }
+    private void UpdateZoomLabel() => ZoomLabel.Content = $"Zoom: {ActiveView.Zoom.ZoomLevel:F3}";
 
     private void RedrawScene()
     {
-        if (_glVisual == null)
+        foreach (var view in ActiveDocumentViews)
         {
-            return;
-        }
-
-        _glVisual.SendHandlerMessage(new GlVisualHandler.RenderRequestMessage());
-    }
-
-    private Task RunOnRenderThread(Action action)
-    {
-        var visual = _glVisual ?? throw new InvalidOperationException("The renderer is not ready.");
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        visual.SendHandlerMessage(new GlVisualHandler.RunOnRenderThreadMessage(action, completion));
-        return completion.Task;
-    }
-
-    private void UpdateVisualSize()
-    {
-        if (_glVisual != null)
-        {
-            var s = GlViewport.Bounds.Size;
-            _glVisual.Size = new Avalonia.Vector(s.Width, s.Height);
+            view.Redraw();
         }
     }
 
-    private bool DoRenderScene(PixelSize size, float renderScaling)
+    private void InvalidateRenderingSettings() => InvalidateViews(_views);
+
+    private void InvalidateActiveLevel() => InvalidateViews(ActiveDocumentViews);
+
+    private static void InvalidateViews(IEnumerable<LevelView> views)
+    {
+        foreach (var view in views)
+        {
+            view.PendingSettingsUpdate = true;
+            view.Redraw();
+        }
+    }
+
+    private bool DoRenderScene(LevelView view, PixelSize size, float renderScaling)
     {
         try
         {
             lock (_levelModificationLock)
             {
+                if (!view.HasVisual)
+                {
+                    return false;
+                }
+
                 RendererSettingsChangeResult? settingsChange = null;
-                var firstRender = _renderer == null;
-                _renderer ??= new ElmaRenderer(_glContext, Settings.RenderingSettings, _lgrCache);
-                _renderer.SetRenderScaling(renderScaling);
-                if (firstRender || _pendingSettingsUpdate)
+                var firstRender = view.Renderer == null;
+                var renderer = view.Renderer ??=
+                    new ElmaRenderer(_glContext, Settings.RenderingSettings, _lgrCache);
+                renderer.SetRenderScaling(renderScaling);
+                if (firstRender || view.PendingSettingsUpdate)
                 {
-                    settingsChange = _renderer.UpdateSettings(_controller.Lev, Settings.RenderingSettings);
-                    _pendingSettingsUpdate = false;
+                    settingsChange = renderer.UpdateSettings(view.Document.Controller.Lev, Settings.RenderingSettings);
+                    view.PendingSettingsUpdate = false;
                 }
 
-                if (firstRender || _pendingZoomFill)
+                if (view.PendingZoomFill)
                 {
-                    _pendingZoomFill = false;
-                    ZoomFill(size.Width / (double)size.Height);
+                    view.PendingZoomFill = false;
+                    ZoomFill(view, size.Width / (double)size.Height);
                 }
 
-                var requestNextFrame = _gameLoopRunner.RunFrame();
+                var requestNextFrame = ReferenceEquals(view, ActiveView) && _gameLoopRunner.RunFrame();
                 var applesUpdated = false;
 
-                if (_pendingModification is { } mod)
+                if (view.PendingModification is { } mod)
                 {
-                    UpdateRendererBuffers(mod);
+                    UpdateRendererBuffers(view, mod);
                     applesUpdated = mod.HasFlag(LevVisualChange.Apples);
-                    _pendingModification = null;
+                    view.PendingModification = null;
                 }
 
-                ApplyFadedObjects(applesUpdated);
+                ApplyFadedObjects(view, applesUpdated);
 
-                DrawEditorScene(size.Width, size.Height);
+                DrawEditorScene(view, size.Width, size.Height);
 
                 if (_pendingViewportReveal)
                 {
@@ -289,12 +287,16 @@ public partial class MainView
         }
     }
 
-    private void DrawEditorScene(int width, int height)
+    private void DrawEditorScene(LevelView view, int width, int height)
     {
-        _renderer!.SetLineWidth(Settings.RenderingSettings.LineWidth);
-        _renderer.ResetViewport(width, height);
-        _controller.DrawEditorScene(_renderer, _zoomCtrl.Cam, _sceneSettings, Settings,
-            _playController, _currentTool, _currentHighlight,
-            width, height, () => _lastMouseCoords);
+        var renderer = view.Renderer!;
+        var showsActiveDocument = ReferenceEquals(view.Document, ActiveDocument);
+        var isActive = ReferenceEquals(view, ActiveView);
+        renderer.SetLineWidth(Settings.RenderingSettings.LineWidth);
+        renderer.ResetViewport(width, height);
+        view.Document.Controller.DrawEditorScene(renderer, view.Zoom.Cam, view.Document.SceneSettings, Settings,
+            isActive ? _playController : null, isActive ? _currentTool : null,
+            showsActiveDocument ? _currentHighlight : null,
+            width, height, () => showsActiveDocument ? ActiveView.LastMouseCoords : view.LastMouseCoords);
     }
 }

@@ -35,26 +35,16 @@ public partial class MainView : UserControl, ILevelEditor
     private static readonly IBrush TopologyOkBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0xAF, 0x4A));
 
     private static readonly HttpClient Http = new();
-    private readonly LevelEditorController<SleEditorLev> _controller;
     private readonly AvaloniaCursorManager _cursorManager;
     private readonly FullscreenController _fullscreenController;
     private readonly AvaloniaGameLoopRunner _gameLoopRunner;
     private readonly Lock _levelModificationLock = new();
     private readonly BookmarkLgrCache _lgrCache;
     private readonly PlayController _playController;
-    private readonly SceneSettings _sceneSettings = new();
-    private readonly ZoomController _zoomCtrl;
     private HighlightTarget? _currentHighlight;
     private IEditorTool _currentTool;
-    private bool _hasFocus;
-    private Vector _lastMouseCoords;
-    private ViewportDrag? _viewportDrag;
-    private LevVisualChange? _pendingModification;
-    private bool _pendingSettingsUpdate;
-    private bool _pendingZoomFill;
     private bool _programmaticLgrChange;
     private bool _programmaticTextureChange;
-    private ElmaRenderer? _renderer;
     private int _topologyCheckVersion;
 
     public MainView()
@@ -79,9 +69,13 @@ public partial class MainView : UserControl, ILevelEditor
         _gameLoopRunner = new AvaloniaGameLoopRunner(RedrawScene);
         _playController = new PlayController(_gameLoopRunner);
         _playController.PlayingPaused += OnPlayingPaused;
-        _controller = new LevelEditorController<SleEditorLev>(
-            this,
-            CreateNewEditorLevel(Level.FromDimensions(50, 50)));
+        var document = CreateDocument(
+            CreateNewEditorLevel(Level.FromDimensions(50, 50)), LevSaveState.New, DefaultAutosaveFile);
+        ActiveView = CreateView(new LevelTab(document));
+        _views.Add(ActiveView);
+        ViewPanel.SetRoot(ActiveView);
+        ViewPanel.SplitterMoved += async () => await SaveSettings();
+        TitleBox.Text = document.Title;
         SyncRenderingSettingsToUi();
         _selectionFilter = new SelectionFilter(this);
         _tools = new SleEditorTools(
@@ -119,17 +113,16 @@ public partial class MainView : UserControl, ILevelEditor
             { TextButton, textTool },
             { CustomShapeButton, _tools.CustomShapeTool }
         };
-        _zoomCtrl = new ZoomController(new ElmaCamera(), () => { });
 
         InitializeInternalMenu();
     }
 
     private TopLevel Top => TopLevel.GetTopLevel(this)!;
 
-    Level ILevelEditor.Lev => _controller.Lev;
-    public ElmaRenderer Renderer => _renderer!;
-    ZoomController ILevelEditor.ZoomCtrl => _zoomCtrl;
-    SceneSettings ILevelEditor.SceneSettings => _sceneSettings;
+    Level ILevelEditor.Lev => Controller.Lev;
+    public ElmaRenderer Renderer => ActiveView.Renderer!;
+    ZoomController ILevelEditor.ZoomCtrl => Zoom;
+    SceneSettings ILevelEditor.SceneSettings => ActiveDocument.SceneSettings;
     IEditorCursorManager ILevelEditor.CursorManager => _cursorManager;
     PlayController ILevelEditor.PlayController => _playController;
     IPictureDialogService ILevelEditor.PictureDialogService => new AvaloniaPictureDialogService(Renderer);
@@ -161,7 +154,7 @@ public partial class MainView : UserControl, ILevelEditor
 
     void ILevelEditor.SetModified(LevModification value) => SetModified(value);
     void ILevelEditor.SignalVisualChange(LevVisualChange value) => SetPendingModification(value);
-    void ILevelEditor.SignalRenderingSettingsChange() => _pendingSettingsUpdate = true;
+    void ILevelEditor.SignalRenderingSettingsChange() => InvalidateRenderingSettings();
     void ILevelEditor.RedrawScene() => RedrawScene();
     void ILevelEditor.TransformMenuItemClick() => TransformSelection();
     void ILevelEditor.UpdateUndoRedo() => UpdateUndoRedo();
@@ -170,7 +163,7 @@ public partial class MainView : UserControl, ILevelEditor
     {
         Focus();
         ApplyShortcuts();
-        await TryRestoreLastLevel();
+        await RestoreTabs();
         RevealViewportAfterNextRender();
         await ShowBrowserWarningIfNeeded();
     }
@@ -186,7 +179,7 @@ public partial class MainView : UserControl, ILevelEditor
 
         await new BrowserWarningDialog().ShowAsync();
         Settings.NonChromiumWarningShown = true;
-        await Settings.Save();
+        await SaveSettings();
     }
 
     private void OnDialogOpened(object? sender, DialogOpenedEventArgs e) => Cursor = Cursor.Default;
@@ -195,10 +188,8 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void UpdateAppTitle()
     {
-        var filename = _controller.EditorLev.StorageFile?.Name;
-        var levelName = filename != null ? Path.GetFileNameWithoutExtension(filename) : "New";
-        var unsavedMarker = Settings.SaveState == LevSaveState.Unsaved ? "*" : "";
-        var title = App.TitleWithVersion($"{levelName}{unsavedMarker} - SLE");
+        UpdateHeader(ActiveDocument);
+        var title = App.TitleWithVersion($"{ActiveDocument.Header} - SLE");
 
         if (OperatingSystem.IsBrowser())
         {
@@ -228,14 +219,14 @@ public partial class MainView : UserControl, ILevelEditor
     private void SetModified(LevModification value)
     {
         SetPendingModification((LevVisualChange)value);
-        _controller.SetModified(value, _renderer!, _currentTool, _playController, Settings);
+        Controller.SetModified(value, ActiveView.Renderer!, _currentTool, _playController, Settings);
         if (value != LevModification.Nothing)
         {
-            Settings.SaveState = LevSaveState.Unsaved;
+            ActiveDocument.SaveState = LevSaveState.Unsaved;
             UpdateSaveButtons();
             UpdateAppTitle();
-            _ = Autosave();
-            _ = Settings.Save();
+            _ = Autosave(ActiveDocument);
+            _ = SaveSettings();
         }
     }
 
@@ -247,38 +238,36 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void UpdateUndoRedo()
     {
-        UndoButton.IsEnabled = _controller.CanUndo;
-        RedoButton.IsEnabled = _controller.CanRedo;
-        UndoMenuItem.IsEnabled = _controller.CanUndo;
-        RedoMenuItem.IsEnabled = _controller.CanRedo;
+        UndoButton.IsEnabled = Controller.CanUndo;
+        RedoButton.IsEnabled = Controller.CanRedo;
+        UndoMenuItem.IsEnabled = Controller.CanUndo;
+        RedoMenuItem.IsEnabled = Controller.CanRedo;
     }
 
-    private void UpdateRendererBuffers(LevVisualChange mod) =>
-        _renderer?.UpdateBuffers(new LevEditState(_controller.Lev, _currentTool.GetTransientElements(_hasFocus)), mod);
+    private void UpdateRendererBuffers(LevelView view, LevVisualChange mod)
+    {
+        var transientElements = ReferenceEquals(view.Document, ActiveDocument)
+            ? _currentTool.GetTransientElements(ActiveView.HasFocus)
+            : TransientElements.Empty;
+        view.Renderer?.UpdateBuffers(new LevEditState(view.Document.Controller.Lev, transientElements), mod);
+    }
 
     private void SetPendingModification(LevVisualChange mod)
     {
-        if (mod != LevVisualChange.Nothing)
+        foreach (var view in ActiveDocumentViews)
         {
-            if (_pendingModification != null)
-            {
-                _pendingModification |= mod;
-            }
-            else
-            {
-                _pendingModification = mod;
-            }
+            view.AddPendingModification(mod);
         }
     }
 
     private async void OnZoomLabelClick(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ZoomDialog(_zoomCtrl.ZoomLevel);
+        var dialog = new ZoomDialog(Zoom.ZoomLevel);
         var result = await dialog.ShowAsync();
         if (result.HasValue)
         {
-            _zoomCtrl.ZoomLevel = result.Value;
-            ZoomLabel.Content = $"Zoom: {_zoomCtrl.ZoomLevel:F3}";
+            Zoom.ZoomLevel = result.Value;
+            UpdateZoomLabel();
             RedrawScene();
         }
     }
@@ -295,14 +284,14 @@ public partial class MainView : UserControl, ILevelEditor
     {
         try
         {
-            if (!await ConfirmDiscardUnsavedChanges())
+            var tab = ActiveTab;
+            if (!await ConfirmReplace(tab))
             {
                 return;
             }
 
-            var lev = await CreateBlankLevel();
-            await InitializeLevel(lev, LevSaveState.New);
-            await Settings.Save();
+            await ReplaceLevel(tab, await CreateBlankLevel(), LevSaveState.New);
+            await SaveSettings();
         }
         catch (Exception ex)
         {
@@ -310,38 +299,38 @@ public partial class MainView : UserControl, ILevelEditor
         }
     }
 
-    private void OnQuickGrassClick(object? sender, RoutedEventArgs e) => _controller.QuickGrass(_tools.AutoGrassTool);
+    private void OnQuickGrassClick(object? sender, RoutedEventArgs e) => Controller.QuickGrass(_tools.AutoGrassTool);
 
-    private void OnDeleteAllGrassClick(object? sender, RoutedEventArgs e) => _controller.DeleteAllGrass();
+    private void OnDeleteAllGrassClick(object? sender, RoutedEventArgs e) => Controller.DeleteAllGrass();
 
     private void OnUndoClick(object? sender, RoutedEventArgs e)
     {
-        if (_controller.CanUndo && !_currentTool.Busy)
+        if (Controller.CanUndo && !_currentTool.Busy)
         {
-            _controller.Undo();
+            Controller.Undo();
             LoadFromHistory();
         }
     }
 
     private void OnRedoClick(object? sender, RoutedEventArgs e)
     {
-        if (_controller.CanRedo && !_currentTool.Busy)
+        if (Controller.CanRedo && !_currentTool.Busy)
         {
-            _controller.Redo();
+            Controller.Redo();
             LoadFromHistory();
         }
     }
 
     private void OnZoomFillClick(object? sender, RoutedEventArgs e)
     {
-        ZoomFill(_renderer!.AspectRatio);
+        ZoomFill(ActiveView);
         RedrawScene();
     }
 
     private async void OnCheckTopologyClick(object? sender, RoutedEventArgs e)
     {
         var checkVersion = ++_topologyCheckVersion;
-        var topologyIssues = _controller.CheckTopologyErrors(_currentTool);
+        var topologyIssues = Controller.CheckTopologyErrors(_currentTool);
         TopologyErrorList.ItemsSource = topologyIssues.Count == 0
             ? new[] { "No problems." }
             : topologyIssues.ConvertAll(issue => issue.Message);
@@ -366,31 +355,31 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void OnSelectAllClick(object? sender, RoutedEventArgs e)
     {
-        _controller.SelectAll();
+        Controller.SelectAll();
         RedrawScene();
     }
 
     private void OnCopyClick(object? sender, RoutedEventArgs e) =>
-        _controller.CopySelected(_zoomCtrl, _keyboardState.IsKeyDown(ModifierKey.LeftShift));
+        Controller.CopySelected(Zoom, _keyboardState.IsKeyDown(ModifierKey.LeftShift));
 
-    private void OnCopyAndSnapClick(object? sender, RoutedEventArgs e) => _controller.CopySelected(_zoomCtrl, true);
+    private void OnCopyAndSnapClick(object? sender, RoutedEventArgs e) => Controller.CopySelected(Zoom, true);
 
     private async void OnSaveShapeClick(object? sender, RoutedEventArgs e) => await _tools.CustomShapeTool.SaveShape();
 
     private void OnMirrorHClick(object? sender, RoutedEventArgs e) =>
-        _controller.MirrorSelected(MirrorOption.Horizontal);
+        Controller.MirrorSelected(MirrorOption.Horizontal);
 
-    private void OnMirrorVClick(object? sender, RoutedEventArgs e) => _controller.MirrorSelected(MirrorOption.Vertical);
+    private void OnMirrorVClick(object? sender, RoutedEventArgs e) => Controller.MirrorSelected(MirrorOption.Vertical);
 
     private void OnDeleteSelectedClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeleteSelected(_currentTool);
+        Controller.DeleteSelected(_currentTool);
         RedrawScene();
     }
 
     private void OnUnionClick(object? sender, RoutedEventArgs e)
     {
-        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.Union, _controller.Lev.Polygons))
+        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.Union, Controller.Lev.Polygons))
         {
             SetModifiedAndRender(LevModification.Ground);
         }
@@ -398,7 +387,7 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void OnDifferenceClick(object? sender, RoutedEventArgs e)
     {
-        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.Difference, _controller.Lev.Polygons))
+        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.Difference, Controller.Lev.Polygons))
         {
             SetModifiedAndRender(LevModification.Ground);
         }
@@ -406,7 +395,7 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void OnIntersectionClick(object? sender, RoutedEventArgs e)
     {
-        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.Intersection, _controller.Lev.Polygons))
+        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.Intersection, Controller.Lev.Polygons))
         {
             SetModifiedAndRender(LevModification.Ground);
         }
@@ -414,7 +403,7 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void OnSymDiffClick(object? sender, RoutedEventArgs e)
     {
-        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.SymmetricDifference, _controller.Lev.Polygons))
+        if (_tools.PolyOpTool.PolyOpSelected(PolygonOperationType.SymmetricDifference, Controller.Lev.Polygons))
         {
             SetModifiedAndRender(LevModification.Ground);
         }
@@ -422,7 +411,7 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void OnFixSelfIntClick(object? sender, RoutedEventArgs e)
     {
-        if (_tools.PolyOpTool.FixSelfIntersections(_controller.Lev.Polygons))
+        if (_tools.PolyOpTool.FixSelfIntersections(Controller.Lev.Polygons))
         {
             SetModifiedAndRender(LevModification.Ground);
         }
@@ -430,32 +419,37 @@ public partial class MainView : UserControl, ILevelEditor
 
     private async void OnTexturizeClick(object? sender, RoutedEventArgs e)
     {
-        await _controller.TexturizeSelection();
+        await Controller.TexturizeSelection();
         RedrawScene();
     }
 
-    protected override Size ArrangeOverride(Size finalSize)
+    private void ZoomFill(LevelView view)
     {
-        var size = base.ArrangeOverride(finalSize);
-        UpdateVisualSize();
-        return size;
+        if (view.Renderer is { } renderer)
+        {
+            ZoomFill(view, renderer.AspectRatio);
+        }
+        else
+        {
+            view.PendingZoomFill = true;
+        }
     }
 
-    private void ZoomFill(double aspectRatio)
+    private void ZoomFill(LevelView view, double aspectRatio)
     {
-        _controller.Lev.UpdateBounds();
-        _zoomCtrl.ZoomFill(Settings.RenderingSettings, aspectRatio, _controller.Lev);
-        Dispatcher.UIThread.Post(() => { ZoomLabel.Content = $"Zoom: {_zoomCtrl.ZoomLevel:F3}"; },
-            DispatcherPriority.Background);
+        var level = view.Document.Controller.Lev;
+        level.UpdateBounds();
+        view.Zoom.ZoomFill(Settings.RenderingSettings, aspectRatio, level);
+        Dispatcher.UIThread.Post(UpdateZoomLabel, DispatcherPriority.Background);
     }
 
     private void LoadFromHistory()
     {
-        _controller.LoadFromHistory(Settings.RenderingSettings);
+        Controller.LoadFromHistory(Settings.RenderingSettings);
         PopulateTextureBoxes(
-            _lgrCache.TryGetLoaded(_controller.Lev.LgrFile.ToLower()) ??
+            _lgrCache.TryGetLoaded(Controller.Lev.LgrFile.ToLower()) ??
             _lgrCache.TryGetLoaded("default"));
-        _pendingSettingsUpdate = true;
+        InvalidateActiveLevel();
         UpdateUndoRedo();
         ChangeToolTo(_currentTool);
     }

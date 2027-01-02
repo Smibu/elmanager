@@ -16,8 +16,8 @@ public partial class MainView
 {
     private Vector _contextMenuClickPosition;
 
-    private bool IsLgrLoaded => _renderer?.OpenGlLgr != null;
-    private int SelectedElementCount => _controller.SelectedElementCount;
+    private bool IsLgrLoaded => ActiveView.Renderer?.OpenGlLgr != null;
+    private int SelectedElementCount => Controller.SelectedElementCount;
 
     private void OnEditorContextMenuOpening(object? sender, CancelEventArgs e)
     {
@@ -37,10 +37,10 @@ public partial class MainView
 
     private void UpdateContextMenu()
     {
-        var p = _lastMouseCoords;
+        var p = ActiveView.LastMouseCoords;
         _contextMenuClickPosition = p;
 
-        _controller.UpdateSelectionInfo();
+        Controller.UpdateSelectionInfo();
 
         var hitTester = _tools.SelectionTool;
         var info = hitTester.GetNearestVertexInfo(p);
@@ -87,12 +87,12 @@ public partial class MainView
             ShowSelectionToolItem(CtxTransformMenuItem, ToolAction.SelectionTransform);
         }
 
-        _controller.SelectedObjectIndex = nearestObjectIndex;
+        Controller.SelectedObjectIndex = nearestObjectIndex;
         if (nearestObjectIndex >= 0)
         {
             CtxBringToFrontMenuItem.IsVisible = true;
             CtxSendToBackMenuItem.IsVisible = true;
-            switch (_controller.Lev.Objects[nearestObjectIndex].Type)
+            switch (Controller.Lev.Objects[nearestObjectIndex].Type)
             {
                 case ObjectType.Apple:
                     ShowSelectionToolItem(CtxIncreaseAnimationMenuItem, ToolAction.SelectionIncreaseAppleAnimation);
@@ -102,7 +102,7 @@ public partial class MainView
                     CtxGravityDownMenuItem.IsVisible = true;
                     CtxGravityLeftMenuItem.IsVisible = true;
                     CtxGravityRightMenuItem.IsVisible = true;
-                    switch (_controller.Lev.Objects[nearestObjectIndex].AppleType)
+                    switch (Controller.Lev.Objects[nearestObjectIndex].AppleType)
                     {
                         case AppleType.Normal:
                             UpdateGravityMenu(CtxGravityNoneMenuItem);
@@ -124,7 +124,7 @@ public partial class MainView
                     break;
                 case ObjectType.Start when Settings.EnableStartPositionFeature:
                     CtxSaveStartPositionMenuItem.IsVisible = true;
-                    if (_controller.SavedStartPosition != null)
+                    if (Controller.SavedStartPosition != null)
                     {
                         CtxRestoreStartPositionMenuItem.IsVisible = true;
                     }
@@ -136,7 +136,7 @@ public partial class MainView
         if (info is { } nearest)
         {
             CtxGrassMenuItem.IsVisible = true;
-            _controller.GrassInfo = nearest;
+            Controller.GrassInfo = nearest;
             if (nearest.Polygon.IsGrass)
             {
                 CtxBringToFrontMenuItem.IsVisible = true;
@@ -144,7 +144,7 @@ public partial class MainView
             }
         }
 
-        _controller.SelectedPictureIndex = nearestPictureIndex;
+        Controller.SelectedPictureIndex = nearestPictureIndex;
         if (nearestPictureIndex >= 0)
         {
             CtxPicturePropertiesMenuItem.IsVisible = true;
@@ -152,9 +152,9 @@ public partial class MainView
             CtxSendToBackMenuItem.IsVisible = true;
         }
 
-        if (_controller.SelectedPolygonCount > 0)
+        if (Controller.SelectedPolygonCount > 0)
         {
-            var allGrassSelected = _controller.Lev.Polygons
+            var allGrassSelected = Controller.Lev.Polygons
                 .Where(pol => pol.Vertices.Any(v => v.Mark == VectorMark.Selected))
                 .All(pol => pol.IsGrass);
             CtxSaveShapeMenuItem.IsVisible = !allGrassSelected;
@@ -205,13 +205,13 @@ public partial class MainView
 
     private void OnCtxToggleGrassClick(object? sender, RoutedEventArgs e)
     {
-        if (_controller.WouldToggleGrassLeaveNoGroundPolygons())
+        if (Controller.WouldToggleGrassLeaveNoGroundPolygons())
         {
             ShowError("At least one ground polygon must remain in the level.", "Unable to toggle grass");
             return;
         }
 
-        _controller.ToggleGrass();
+        Controller.ToggleGrass();
         RedrawScene();
     }
 
@@ -239,7 +239,7 @@ public partial class MainView
             chosenAppleType = AppleType.GravityRight;
         }
 
-        _controller.HandleGravity(chosenAppleType, _playController);
+        Controller.HandleGravity(chosenAppleType, _playController);
         RedrawScene();
     }
 
@@ -252,17 +252,17 @@ public partial class MainView
     }
 
     private async void OnCtxPicturePropertiesClick(object? sender, RoutedEventArgs e) =>
-        await _controller.ShowPictureProperties(Settings.AlwaysSetDefaultsInPictureTool);
+        await Controller.ShowPictureProperties(Settings.AlwaysSetDefaultsInPictureTool);
 
     private void OnCtxBringToFrontClick(object? sender, RoutedEventArgs e)
     {
-        _controller.BringToFront();
+        Controller.BringToFront();
         RedrawScene();
     }
 
     private void OnCtxSendToBackClick(object? sender, RoutedEventArgs e)
     {
-        _controller.SendToBack();
+        Controller.SendToBack();
         RedrawScene();
     }
 
@@ -282,19 +282,19 @@ public partial class MainView
             objType = ObjectType.Flower;
         }
 
-        await _controller.ConvertSelected(objType);
+        await Controller.ConvertSelected(objType);
         RedrawScene();
     }
 
     private void OnCtxSaveStartPositionClick(object? sender, RoutedEventArgs e)
     {
-        _controller.SaveStartPosition(_controller.Lev);
+        Controller.SaveStartPosition(Controller.Lev);
         RedrawScene();
     }
 
     private void OnCtxRestoreStartPositionClick(object? sender, RoutedEventArgs e)
     {
-        var mod = _controller.RestoreStartPosition();
+        var mod = Controller.RestoreStartPosition();
         if (mod != LevModification.Nothing)
         {
             SetModified(mod);
@@ -304,7 +304,7 @@ public partial class MainView
 
     private void OnCtxMoveStartHereClick(object? sender, RoutedEventArgs e)
     {
-        var mod = _controller.MoveStartHere(_contextMenuClickPosition);
+        var mod = Controller.MoveStartHere(_contextMenuClickPosition);
         if (mod != LevModification.Nothing)
         {
             SetModified(mod);

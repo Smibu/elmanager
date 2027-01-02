@@ -12,7 +12,8 @@ public partial class MainView
 {
     private async void OnDeleteLevClick(object? sender, RoutedEventArgs e)
     {
-        var storageFile = _controller.EditorLev.StorageFile;
+        var document = ActiveDocument;
+        var storageFile = document.Controller.EditorLev.StorageFile;
         if (storageFile == null)
         {
             return;
@@ -37,11 +38,12 @@ public partial class MainView
             await storageFile.DeleteAsync();
             deleted = true;
 
-            if (nextLevel == null || !await OpenLevelFromStorageFile(nextLevel))
+            if (nextLevel == null || !await OpenLevelFromStorageFile(
+                    nextLevel, lev => InitializeLevel(document, lev, LevSaveState.Saved)))
             {
                 var blankLevel = await CreateBlankLevel();
-                await InitializeLevel(blankLevel, LevSaveState.New);
-                await Settings.Save();
+                await InitializeLevel(document, blankLevel, LevSaveState.New);
+                await SaveSettings();
             }
         }
         catch (Exception ex)

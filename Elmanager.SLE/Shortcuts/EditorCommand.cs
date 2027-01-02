@@ -3,7 +3,9 @@ namespace Elmanager.SLE.Shortcuts;
 internal enum EditorCommand
 {
     NewLevel,
+    NewTab,
     OpenLevel,
+    OpenInNewTab,
     SaveLevel,
     SaveLevelAs,
     SaveAsPicture,
@@ -13,6 +15,7 @@ internal enum EditorCommand
     NextLevel,
     ImportLevels,
     SelectLgrFolder,
+    CloseTab,
     Exit,
 
     Undo,
@@ -91,6 +94,12 @@ internal enum EditorCommand
     ZoomFill,
     SetZoom,
     ToggleFullscreen,
+    SplitRight,
+    SplitDown,
+    NextView,
+    CloseView,
+    PreviousTab,
+    NextTab,
     ToggleGrid,
     ToggleSnapToGrid,
     ToggleLockGrid,

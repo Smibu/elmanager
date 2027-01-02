@@ -71,6 +71,29 @@ public class PictureToolTest : SleTest
         await ClickBrowserViewport(0.5, 0.5, 0, 45);
     }
 
+    [TestMethod]
+    public async Task KeepsLgrGraphicsAfterClosingOtherView()
+    {
+        await OpenWithLgr();
+        await ClickBrowserViewport(0, 0, 485, 91);
+        await MovePointerAway();
+        await ExpectLevelViewportScreenshotAsync("views-lgr-single");
+
+        await Page.Keyboard.PressAsync("ControlOrMeta+E");
+        await Page.WaitForTimeoutAsync(500);
+        await Page.Keyboard.PressAsync("ControlOrMeta+T");
+        await Page.WaitForTimeoutAsync(1000);
+        await Page.ExpectScreenshotAsync("views-lgr-split");
+
+        await Page.Keyboard.PressAsync("ControlOrMeta+W");
+        await Page.WaitForTimeoutAsync(500);
+        await Page.Keyboard.PressAsync("ControlOrMeta+W");
+        await Page.WaitForTimeoutAsync(500);
+        await MoveLevelViewportPointer(0.3, 0.3);
+        await MovePointerAway();
+        await ExpectLevelViewportScreenshotAsync("views-lgr-single");
+    }
+
     private async Task OpenWithLgr()
     {
         var lgrPath = await GetLgrPath();

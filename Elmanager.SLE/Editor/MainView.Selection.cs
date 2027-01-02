@@ -10,54 +10,54 @@ public partial class MainView
 {
     private readonly SelectionFilter _selectionFilter;
     ISelectionFilter ILevelEditor.SelectionFilter => _selectionFilter;
-    void ILevelEditor.PreserveSelection() => _controller.PreserveSelection();
+    void ILevelEditor.PreserveSelection() => Controller.PreserveSelection();
     void ILevelEditor.UpdateSelectionInfo() => UpdateSelectionInfo();
 
     private void UpdateSelectionInfo()
     {
-        _controller.UpdateSelectionInfo();
-        SelectionLabel.Text = _controller.GetSelectionText();
+        Controller.UpdateSelectionInfo();
+        SelectionLabel.Text = Controller.GetSelectionText();
     }
 
     private void OnDeselectGroundClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeselectPolygonsWith(p => !p.IsGrass);
+        Controller.DeselectPolygonsWith(p => !p.IsGrass);
         RedrawScene();
     }
 
     private void OnDeselectGrassClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeselectPolygonsWith(p => p.IsGrass);
+        Controller.DeselectPolygonsWith(p => p.IsGrass);
         RedrawScene();
     }
 
     private void OnDeselectApplesClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeselectObjectsWith(o => o.Type == ObjectType.Apple);
+        Controller.DeselectObjectsWith(o => o.Type == ObjectType.Apple);
         RedrawScene();
     }
 
     private void OnDeselectKillersClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeselectObjectsWith(o => o.Type == ObjectType.Killer);
+        Controller.DeselectObjectsWith(o => o.Type == ObjectType.Killer);
         RedrawScene();
     }
 
     private void OnDeselectFlowersClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeselectObjectsWith(o => o.Type == ObjectType.Flower);
+        Controller.DeselectObjectsWith(o => o.Type == ObjectType.Flower);
         RedrawScene();
     }
 
     private void OnDeselectPicturesClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeselectGraphicElementsWith(ge => ge.Kind is GraphicElement.Picture);
+        Controller.DeselectGraphicElementsWith(ge => ge.Kind is GraphicElement.Picture);
         RedrawScene();
     }
 
     private void OnDeselectTexturesClick(object? sender, RoutedEventArgs e)
     {
-        _controller.DeselectGraphicElementsWith(ge => ge.Kind is GraphicElement.Texture);
+        Controller.DeselectGraphicElementsWith(ge => ge.Kind is GraphicElement.Texture);
         RedrawScene();
     }
 

@@ -63,7 +63,7 @@ public partial class MainView
                     continue;
                 }
 
-                _controller.Lev.Import(level);
+                Controller.Lev.Import(level);
                 imported++;
             }
             catch (Exception ex) when (ex is
@@ -85,10 +85,10 @@ public partial class MainView
             return;
         }
 
-        _controller.Lev.UpdateGrass(Settings.RenderingSettings.GrassZoom);
-        _controller.UpdateSelectionInfo();
+        Controller.Lev.UpdateGrass(Settings.RenderingSettings.GrassZoom);
+        Controller.UpdateSelectionInfo();
         SetModified(LevModification.All);
-        ZoomFill(_renderer!.AspectRatio);
+        ZoomFill(ActiveView);
         RedrawScene();
     }
 
@@ -128,7 +128,7 @@ public partial class MainView
         {
             var level = Level.FromStream(memory);
             level.UpdateImages(
-                _renderer?.OpenGlLgr?.DrawableImages ??
+                ActiveView.Renderer?.OpenGlLgr?.DrawableImages ??
                 new Dictionary<string, DrawableImage>());
             return level;
         }

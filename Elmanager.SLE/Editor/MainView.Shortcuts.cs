@@ -118,7 +118,9 @@ public partial class MainView
         switch (command)
         {
             case EditorCommand.NewLevel: OnNewClick(this, e); break;
+            case EditorCommand.NewTab: OnNewTabClick(this, e); break;
             case EditorCommand.OpenLevel: OnOpenClick(this, e); break;
+            case EditorCommand.OpenInNewTab: OnOpenInNewTabClick(this, e); break;
             case EditorCommand.SaveLevel: OnSaveClick(this, e); break;
             case EditorCommand.SaveLevelAs: OnSaveAsClick(this, e); break;
             case EditorCommand.SaveAsPicture: OnSaveAsPictureClick(this, e); break;
@@ -128,6 +130,7 @@ public partial class MainView
             case EditorCommand.NextLevel: _ = NavigateLevel(false); break;
             case EditorCommand.ImportLevels: OnImportLevelsClick(this, e); break;
             case EditorCommand.SelectLgrFolder: OnSelectLgrFolderClick(this, e); break;
+            case EditorCommand.CloseTab: OnCloseTabClick(this, e); break;
             case EditorCommand.Exit: OnExitClick(this, e); break;
 
             case EditorCommand.Undo: OnUndoClick(this, e); break;
@@ -140,7 +143,7 @@ public partial class MainView
             case EditorCommand.About: OnAboutClick(this, e); break;
 
             case EditorCommand.SelectAll: OnSelectAllClick(this, e); break;
-            case EditorCommand.CopySelection: _controller.CopySelected(_zoomCtrl, false); break;
+            case EditorCommand.CopySelection: Controller.CopySelected(Zoom, false); break;
             case EditorCommand.CopySelectionAndSnapToGrid: OnCopyAndSnapClick(this, e); break;
             case EditorCommand.DeleteSelection: OnDeleteSelectedClick(this, e); break;
             case EditorCommand.MirrorHorizontally: OnMirrorHClick(this, e); break;
@@ -166,6 +169,12 @@ public partial class MainView
             case EditorCommand.ZoomFill: OnZoomFillClick(this, e); break;
             case EditorCommand.SetZoom: OnZoomLabelClick(this, e); break;
             case EditorCommand.ToggleFullscreen: ToggleFullscreen(); break;
+            case EditorCommand.SplitRight: OnSplitRightClick(this, e); break;
+            case EditorCommand.SplitDown: OnSplitDownClick(this, e); break;
+            case EditorCommand.NextView: OnNextViewClick(this, e); break;
+            case EditorCommand.CloseView: OnCloseViewClick(this, e); break;
+            case EditorCommand.PreviousTab: OnPreviousTabClick(this, e); break;
+            case EditorCommand.NextTab: OnNextTabClick(this, e); break;
 
             case EditorCommand.PlayPause: OnPlayClick(this, e); break;
             case EditorCommand.StopPlaying: OnStopClick(this, e); break;
@@ -188,7 +197,7 @@ public partial class MainView
                 ExecuteContextMenuItem(item);
                 break;
             case MenuItem item when ReferenceEquals(item.Parent, EditorContextMenu):
-                if (_hasFocus)
+                if (ActiveView.HasFocus)
                 {
                     ExecuteContextMenuItem(item);
                 }

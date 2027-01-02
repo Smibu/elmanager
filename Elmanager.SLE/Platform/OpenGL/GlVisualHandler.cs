@@ -13,6 +13,8 @@ namespace Elmanager.SLE.Platform.OpenGL;
 
 internal class GlVisualHandler(Func<PixelSize, float, bool> renderAction) : CompositionCustomVisualHandler
 {
+    private static SharedGl? _sharedGl;
+
     private GlResources? _glResources;
     private RunOnRenderThreadMessage? _pendingRenderAction;
     private bool _reRender;
@@ -54,12 +56,9 @@ internal class GlVisualHandler(Func<PixelSize, float, bool> renderAction) : Comp
 
             if (_glResources?.Gl != glContext)
             {
-                _glResources?.SilkGl.Dispose();
                 _glResources?.Fbo.Dispose();
-                var silkGl = GL.GetApi(procName => glContext.GlInterface.GetProcAddress(procName));
-                var isGles = glContext.Version.Type == GlProfileType.OpenGLES;
-                GlProvider.Initialize(silkGl, isGles);
-                _glResources = new GlResources(new OpenGlFbo(glContext, grContext), glContext, silkGl);
+                _glResources = new GlResources(
+                    new OpenGlFbo(glContext, grContext), glContext, GetSharedGl(glContext));
             }
 
             var gl = _glResources.SilkGl;
@@ -104,7 +103,6 @@ internal class GlVisualHandler(Func<PixelSize, float, bool> renderAction) : Comp
                         {
                             disposable.Dispose();
                             _glResources.Fbo.Dispose();
-                            _glResources.SilkGl.Dispose();
                         }
 
                         _glResources = null;
@@ -137,6 +135,20 @@ internal class GlVisualHandler(Func<PixelSize, float, bool> renderAction) : Comp
         base.OnAnimationFrameUpdate();
     }
 
+    private static GL GetSharedGl(IGlContext context)
+    {
+        if (_sharedGl is { } shared && shared.Context == context)
+        {
+            return shared.Gl;
+        }
+
+        _sharedGl?.Gl.Dispose();
+        var gl = GL.GetApi(procName => context.GlInterface.GetProcAddress(procName));
+        GlProvider.Initialize(gl, context.Version.Type == GlProfileType.OpenGLES);
+        _sharedGl = new SharedGl(context, gl);
+        return gl;
+    }
+
     private void RunPendingRenderAction()
     {
         var message = _pendingRenderAction;
@@ -156,6 +168,8 @@ internal class GlVisualHandler(Func<PixelSize, float, bool> renderAction) : Comp
             message.Completion.TrySetException(ex);
         }
     }
+
+    private record SharedGl(IGlContext Context, GL Gl);
 
     private record GlResources(OpenGlFbo Fbo, IGlContext Gl, GL SilkGl);
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
@@ -36,6 +37,7 @@ public partial class MainView
 
         var open = mode == FileDropMode.OpenOrImport && IsOpenDropPosition(e);
 
+        MoveDropOverlayTo(GetDropView(e));
         UpdateDropOverlay(mode, open);
         if (browserFileCount == 1)
         {
@@ -61,6 +63,12 @@ public partial class MainView
         HideDropOverlay();
         e.Handled = true;
 
+        var view = GetDropView(e);
+        if (drop is not null)
+        {
+            await SwitchTo(view, view.Tab);
+        }
+
         await (drop switch
         {
             null => Task.CompletedTask,
@@ -73,9 +81,10 @@ public partial class MainView
 
     private async Task OpenDroppedLevel(IStorageFile lev)
     {
-        if (await ConfirmDiscardUnsavedChanges())
+        var tab = ActiveTab;
+        if (await ConfirmReplace(tab))
         {
-            await OpenLevelFromStorageFile(lev);
+            await OpenLevelInTab(tab, lev);
         }
     }
 
@@ -110,8 +119,21 @@ public partial class MainView
         FileDrop.LgrFile => FileDropMode.UseLgr
     };
 
-    private bool IsOpenDropPosition(DragEventArgs e) =>
-        e.GetPosition(ViewportDropTarget).X < ViewportDropTarget.Bounds.Width / 2;
+    private LevelView GetDropView(DragEventArgs e) =>
+        _views.Find(view => new Rect(view.Bounds.Size).Contains(e.GetPosition(view)) && view.IsVisible) ?? ActiveView;
+
+    private bool IsOpenDropPosition(DragEventArgs e)
+    {
+        var view = GetDropView(e);
+        return e.GetPosition(view).X < view.Bounds.Width / 2;
+    }
+
+    private void MoveDropOverlayTo(LevelView view)
+    {
+        DropOverlay.Margin = new Thickness(view.Bounds.X, view.Bounds.Y, 0, 0);
+        DropOverlay.Width = view.Bounds.Width;
+        DropOverlay.Height = view.Bounds.Height;
+    }
 
     private void UpdateDropOverlay(FileDropMode mode, bool open)
     {

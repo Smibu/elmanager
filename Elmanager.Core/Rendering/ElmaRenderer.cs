@@ -66,8 +66,6 @@ public class ElmaRenderer : IDisposable
 
         CameraUniforms = new UniformBuffer(0);
         ColorUniforms = new UniformBuffer(1);
-        ColorUniforms.BindBufferBase();
-        CameraUniforms.BindBufferBase();
     }
 
     public ElmaRenderer(IGraphicsContext renderingTarget, RenderingSettings settings, ILgrCache lgrCache, ElmaRenderer otherElmaRenderer) : this(renderingTarget, settings, lgrCache, otherElmaRenderer.Pipelines)
@@ -208,6 +206,7 @@ public class ElmaRenderer : IDisposable
         {
             var width = _maxRenderbufferSize;
             var height = _maxRenderbufferSize;
+            EnsureFrameBuffer();
             GL.GetInteger(GLEnum.FramebufferBinding, out var oldFrameBuffer);
             GL.BindFramebuffer(FramebufferTarget.Framebuffer, _frameBuffer);
             var oldViewportWidth = _viewportWidth;
@@ -334,6 +333,8 @@ public class ElmaRenderer : IDisposable
     {
         if (_graphics == null) return;
         MakeCurrent();
+        ColorUniforms.BindBufferBase();
+        CameraUniforms.BindBufferBase();
         GL.Clear(ClearBufferMask.DepthBufferBit | ClearBufferMask.StencilBufferBit);
 
         var (projection, bounds) = SetCamera(camera);
@@ -541,6 +542,7 @@ public class ElmaRenderer : IDisposable
 
     public void Dispose()
     {
+        OpenGlLgr?.Dispose();
         _graphics?.Dispose();
         _quad.Dispose();
         _lineLoop.Dispose();
@@ -688,8 +690,11 @@ public class ElmaRenderer : IDisposable
         {
             _maxRenderbufferSize = 0;
         }
+    }
 
-        if (_maxRenderbufferSize > 0)
+    private void EnsureFrameBuffer()
+    {
+        if (_frameBuffer == 0)
         {
             GL.GetInteger(GLEnum.FramebufferBinding, out var oldFb);
 

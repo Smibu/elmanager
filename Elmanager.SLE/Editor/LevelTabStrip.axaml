@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Elmanager.SLE.Editor"
+             x:Class="Elmanager.SLE.Editor.LevelTabStrip"
+             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+  <UserControl.Resources>
+    <ControlTheme x:Key="LevelTabTheme" TargetType="TabStripItem" x:DataType="local:LevelTab">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Document.Header}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="3,3,0,0" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Classes="levelTab"
+                  Classes.active="{Binding IsActive}"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="10,4,4,4">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding Document.Header}" VerticalAlignment="Center" />
+              <Button Content="×"
+                      Focusable="False"
+                      Padding="5,0"
+                      Background="Transparent"
+                      ToolTip.Tip="Close tab"
+                      Click="OnTabCloseButtonClick" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+      </Style>
+      <Style Selector="^:selected">
+        <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+      </Style>
+      <Style Selector="^ /template/ Border.active">
+        <Setter Property="Background" Value="#0078D4" />
+        <Setter Property="TextElement.Foreground" Value="White" />
+      </Style>
+      <Style Selector="^ /template/ Border.active Button">
+        <Setter Property="Foreground" Value="White" />
+      </Style>
+    </ControlTheme>
+  </UserControl.Resources>
+  <DockPanel HorizontalAlignment="Left">
+    <Button DockPanel.Dock="Right"
+            Content="+"
+            Focusable="False"
+            Padding="10,2"
+            Background="Transparent"
+            VerticalAlignment="Stretch"
+            ToolTip.Tip="New tab"
+            Click="OnNewTabClick" />
+    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                  VerticalScrollBarVisibility="Disabled">
+      <TabStrip x:Name="TabList"
+                ItemContainerTheme="{StaticResource LevelTabTheme}"
+                SelectionChanged="OnSelectionChanged">
+        <TabStrip.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </TabStrip.ItemsPanel>
+      </TabStrip>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

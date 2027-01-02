@@ -88,7 +88,9 @@
         <Menu x:Name="EditorMenu" DockPanel.Dock="Top">
           <MenuItem Header="_File">
             <MenuItem x:Name="NewMenuItem" shortcuts:Shortcut.Command="NewLevel" Header="_New" Click="OnNewClick" />
+            <MenuItem x:Name="NewTabMenuItem" shortcuts:Shortcut.Command="NewTab" Header="New _tab" Click="OnNewTabClick" />
             <MenuItem x:Name="OpenMenuItem" shortcuts:Shortcut.Command="OpenLevel" Header="_Open" Click="OnOpenClick" />
+            <MenuItem x:Name="OpenInNewTabMenuItem" shortcuts:Shortcut.Command="OpenInNewTab" Header="Open in ne_w tab..." Click="OnOpenInNewTabClick" />
             <MenuItem Header="Open _internal">
               <MenuItem x:Name="OpenInternal1MenuItem" Header="1 - 28" />
               <MenuItem x:Name="OpenInternal2MenuItem" Header="29 - 55" />
@@ -97,6 +99,7 @@
             <MenuItem x:Name="SaveAsMenuItem" shortcuts:Shortcut.Command="SaveLevelAs" Header="Save _as..." Click="OnSaveAsClick" />
             <MenuItem x:Name="SaveAsPictureMenuItem" shortcuts:Shortcut.Command="SaveAsPicture" Header="Save as _picture..." Click="OnSaveAsPictureClick" />
             <MenuItem x:Name="DeleteLevMenuItem" shortcuts:Shortcut.Command="DeleteLevel" Header="_Delete" Click="OnDeleteLevClick" IsEnabled="False" />
+            <MenuItem x:Name="CloseTabMenuItem" shortcuts:Shortcut.Command="CloseTab" Header="_Close tab" Click="OnCloseTabClick" />
             <Separator x:Name="ExitSeparator" />
             <MenuItem x:Name="ExitMenuItem" shortcuts:Shortcut.Command="Exit" Header="E_xit" Click="OnExitClick" />
           </MenuItem>
@@ -154,6 +157,15 @@
             <MenuItem x:Name="StartFilterMenuItem" shortcuts:Shortcut.Command="ToggleStartFilter" Header="_Start" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnFilterItemClick" />
             <MenuItem x:Name="PicturesFilterMenuItem" shortcuts:Shortcut.Command="TogglePicturesFilter" Header="_Pictures" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnFilterItemClick" />
             <MenuItem x:Name="TexturesFilterMenuItem" shortcuts:Shortcut.Command="ToggleTexturesFilter" Header="_Textures" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True" Click="OnFilterItemClick" />
+          </MenuItem>
+          <MenuItem Header="Vie_w">
+            <MenuItem x:Name="SplitRightMenuItem" shortcuts:Shortcut.Command="SplitRight" Header="Split _right" Click="OnSplitRightClick" />
+            <MenuItem x:Name="SplitDownMenuItem" shortcuts:Shortcut.Command="SplitDown" Header="Split _down" Click="OnSplitDownClick" />
+            <MenuItem x:Name="NextViewMenuItem" shortcuts:Shortcut.Command="NextView" Header="Next _view" Click="OnNextViewClick" IsEnabled="False" />
+            <MenuItem x:Name="CloseViewMenuItem" shortcuts:Shortcut.Command="CloseView" Header="_Close view" Click="OnCloseViewClick" IsEnabled="False" />
+            <Separator />
+            <MenuItem x:Name="PreviousTabMenuItem" shortcuts:Shortcut.Command="PreviousTab" Header="_Previous tab" Click="OnPreviousTabClick" IsEnabled="False" />
+            <MenuItem x:Name="NextTabMenuItem" shortcuts:Shortcut.Command="NextTab" Header="_Next tab" Click="OnNextTabClick" IsEnabled="False" />
           </MenuItem>
           <MenuItem Header="_Help">
             <MenuItem Header="_About SLE" shortcuts:Shortcut.Command="About" Click="OnAboutClick" />
@@ -433,45 +445,36 @@
                 DragDrop.DragOver="OnDragOver"
                 DragDrop.DragLeave="OnDragLeave"
                 DragDrop.Drop="OnDrop">
-            <Border x:Name="GlViewport"
-                    Background="Transparent"
-                    Focusable="True"
-                    PointerMoved="OnViewportPointerMoved"
-                    PointerPressed="OnViewportPointerPressed"
-                    PointerReleased="OnViewportPointerReleased"
-                    PointerExited="OnViewportPointerExited"
-                    PointerWheelChanged="OnViewportPointerWheelChanged"
-                    AttachedToVisualTree="OnViewportAttached"
-                    DetachedFromVisualTree="OnViewportDetached">
-              <Border.ContextMenu>
-                <ContextMenu x:Name="EditorContextMenu" Placement="Pointer" Opening="OnEditorContextMenuOpening">
-                  <MenuItem x:Name="CtxCopyMenuItem" shortcuts:Shortcut.Command="CopySelection" Header="Copy" Click="OnCopyClick" />
-                  <MenuItem x:Name="CtxTransformMenuItem" Header="Transform" Click="OnCtxTransformClick" />
-                  <MenuItem x:Name="CtxDeleteMenuItem" shortcuts:Shortcut.Command="DeleteSelection" Header="Delete" Click="OnDeleteSelectedClick" />
-                  <MenuItem x:Name="CtxGrassMenuItem" shortcuts:Shortcut.Command="ToggleGrass" Header="Toggle grass" Click="OnCtxToggleGrassClick" />
-                  <MenuItem x:Name="CtxGravityNoneMenuItem" shortcuts:Shortcut.Command="GravityNone" Header="Gravity none" ToggleType="CheckBox" Click="OnCtxGravityClick" />
-                  <MenuItem x:Name="CtxGravityUpMenuItem" shortcuts:Shortcut.Command="GravityUp" Header="Gravity up" ToggleType="CheckBox" Click="OnCtxGravityClick" />
-                  <MenuItem x:Name="CtxGravityDownMenuItem" shortcuts:Shortcut.Command="GravityDown" Header="Gravity down" ToggleType="CheckBox" Click="OnCtxGravityClick" />
-                  <MenuItem x:Name="CtxGravityLeftMenuItem" shortcuts:Shortcut.Command="GravityLeft" Header="Gravity left" ToggleType="CheckBox" Click="OnCtxGravityClick" />
-                  <MenuItem x:Name="CtxGravityRightMenuItem" shortcuts:Shortcut.Command="GravityRight" Header="Gravity right" ToggleType="CheckBox" Click="OnCtxGravityClick" />
-                  <MenuItem x:Name="CtxIncreaseAnimationMenuItem" Header="Animation number + 1" Click="OnCtxAnimationNumberClick" />
-                  <MenuItem x:Name="CtxDecreaseAnimationMenuItem" Header="Animation number - 1" Click="OnCtxAnimationNumberClick" />
-                  <MenuItem x:Name="CtxPicturePropertiesMenuItem" shortcuts:Shortcut.Command="PictureProperties" Header="Picture properties" Click="OnCtxPicturePropertiesClick" />
-                  <MenuItem x:Name="CtxBringToFrontMenuItem" shortcuts:Shortcut.Command="BringToFront" Header="Bring to front" Click="OnCtxBringToFrontClick" />
-                  <MenuItem x:Name="CtxSendToBackMenuItem" shortcuts:Shortcut.Command="SendToBack" Header="Send to back" Click="OnCtxSendToBackClick" />
-                  <MenuItem x:Name="CtxConvertMenuItem" Header="Convert to">
-                    <MenuItem x:Name="CtxApplesConvertItem" shortcuts:Shortcut.Command="ConvertToApples" Header="Apples" Click="OnCtxConvertClick" />
-                    <MenuItem x:Name="CtxKillersConvertItem" shortcuts:Shortcut.Command="ConvertToKillers" Header="Killers" Click="OnCtxConvertClick" />
-                    <MenuItem x:Name="CtxFlowersConvertItem" shortcuts:Shortcut.Command="ConvertToFlowers" Header="Flowers" Click="OnCtxConvertClick" />
-                    <MenuItem x:Name="CtxPicturesConvertItem" shortcuts:Shortcut.Command="ConvertToPictures" Header="Pictures" Click="OnCtxConvertClick" />
-                  </MenuItem>
-                  <MenuItem x:Name="CtxSaveStartPositionMenuItem" shortcuts:Shortcut.Command="SaveStartPosition" Header="Save start position" Click="OnCtxSaveStartPositionClick" />
-                  <MenuItem x:Name="CtxRestoreStartPositionMenuItem" shortcuts:Shortcut.Command="RestoreStartPosition" Header="Restore start position" Click="OnCtxRestoreStartPositionClick" />
-                  <MenuItem x:Name="CtxMoveStartHereMenuItem" shortcuts:Shortcut.Command="MoveStartHere" Header="Move start here" Click="OnCtxMoveStartHereClick" />
-                  <MenuItem x:Name="CtxSaveShapeMenuItem" shortcuts:Shortcut.Command="SaveAsShape" Header="Save as shape..." Click="OnCtxSaveShapeClick" />
-                </ContextMenu>
-              </Border.ContextMenu>
-            </Border>
+            <Grid.ContextMenu>
+              <ContextMenu x:Name="EditorContextMenu" Placement="Pointer" Opening="OnEditorContextMenuOpening">
+                <MenuItem x:Name="CtxCopyMenuItem" shortcuts:Shortcut.Command="CopySelection" Header="Copy" Click="OnCopyClick" />
+                <MenuItem x:Name="CtxTransformMenuItem" Header="Transform" Click="OnCtxTransformClick" />
+                <MenuItem x:Name="CtxDeleteMenuItem" shortcuts:Shortcut.Command="DeleteSelection" Header="Delete" Click="OnDeleteSelectedClick" />
+                <MenuItem x:Name="CtxGrassMenuItem" shortcuts:Shortcut.Command="ToggleGrass" Header="Toggle grass" Click="OnCtxToggleGrassClick" />
+                <MenuItem x:Name="CtxGravityNoneMenuItem" shortcuts:Shortcut.Command="GravityNone" Header="Gravity none" ToggleType="CheckBox" Click="OnCtxGravityClick" />
+                <MenuItem x:Name="CtxGravityUpMenuItem" shortcuts:Shortcut.Command="GravityUp" Header="Gravity up" ToggleType="CheckBox" Click="OnCtxGravityClick" />
+                <MenuItem x:Name="CtxGravityDownMenuItem" shortcuts:Shortcut.Command="GravityDown" Header="Gravity down" ToggleType="CheckBox" Click="OnCtxGravityClick" />
+                <MenuItem x:Name="CtxGravityLeftMenuItem" shortcuts:Shortcut.Command="GravityLeft" Header="Gravity left" ToggleType="CheckBox" Click="OnCtxGravityClick" />
+                <MenuItem x:Name="CtxGravityRightMenuItem" shortcuts:Shortcut.Command="GravityRight" Header="Gravity right" ToggleType="CheckBox" Click="OnCtxGravityClick" />
+                <MenuItem x:Name="CtxIncreaseAnimationMenuItem" Header="Animation number + 1" Click="OnCtxAnimationNumberClick" />
+                <MenuItem x:Name="CtxDecreaseAnimationMenuItem" Header="Animation number - 1" Click="OnCtxAnimationNumberClick" />
+                <MenuItem x:Name="CtxPicturePropertiesMenuItem" shortcuts:Shortcut.Command="PictureProperties" Header="Picture properties" Click="OnCtxPicturePropertiesClick" />
+                <MenuItem x:Name="CtxBringToFrontMenuItem" shortcuts:Shortcut.Command="BringToFront" Header="Bring to front" Click="OnCtxBringToFrontClick" />
+                <MenuItem x:Name="CtxSendToBackMenuItem" shortcuts:Shortcut.Command="SendToBack" Header="Send to back" Click="OnCtxSendToBackClick" />
+                <MenuItem x:Name="CtxConvertMenuItem" Header="Convert to">
+                  <MenuItem x:Name="CtxApplesConvertItem" shortcuts:Shortcut.Command="ConvertToApples" Header="Apples" Click="OnCtxConvertClick" />
+                  <MenuItem x:Name="CtxKillersConvertItem" shortcuts:Shortcut.Command="ConvertToKillers" Header="Killers" Click="OnCtxConvertClick" />
+                  <MenuItem x:Name="CtxFlowersConvertItem" shortcuts:Shortcut.Command="ConvertToFlowers" Header="Flowers" Click="OnCtxConvertClick" />
+                  <MenuItem x:Name="CtxPicturesConvertItem" shortcuts:Shortcut.Command="ConvertToPictures" Header="Pictures" Click="OnCtxConvertClick" />
+                </MenuItem>
+                <MenuItem x:Name="CtxSaveStartPositionMenuItem" shortcuts:Shortcut.Command="SaveStartPosition" Header="Save start position" Click="OnCtxSaveStartPositionClick" />
+                <MenuItem x:Name="CtxRestoreStartPositionMenuItem" shortcuts:Shortcut.Command="RestoreStartPosition" Header="Restore start position" Click="OnCtxRestoreStartPositionClick" />
+                <MenuItem x:Name="CtxMoveStartHereMenuItem" shortcuts:Shortcut.Command="MoveStartHere" Header="Move start here" Click="OnCtxMoveStartHereClick" />
+                <MenuItem x:Name="CtxSaveShapeMenuItem" shortcuts:Shortcut.Command="SaveAsShape" Header="Save as shape..." Click="OnCtxSaveShapeClick" />
+              </ContextMenu>
+            </Grid.ContextMenu>
+
+            <ui:SplitPanel x:Name="ViewPanel" />
 
             <Border x:Name="ViewportLoadingIndicator"
                     Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
@@ -481,7 +484,18 @@
                           VerticalAlignment="Center" />
             </Border>
 
+            <Border x:Name="TabDropHighlight"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    IsVisible="False"
+                    IsHitTestVisible="False"
+                    Background="#500078D4"
+                    BorderBrush="#0078D4"
+                    BorderThickness="2" />
+
             <Grid x:Name="DropOverlay"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Top"
                   IsVisible="False"
                   IsHitTestVisible="False"
                   Background="#B3151A20">

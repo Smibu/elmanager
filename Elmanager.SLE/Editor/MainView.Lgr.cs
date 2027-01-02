@@ -35,7 +35,7 @@ public partial class MainView
 
         if (showDropdown)
         {
-            var levLgr = _controller.Lev.LgrFile.ToLowerInvariant();
+            var levLgr = Controller.Lev.LgrFile.ToLowerInvariant();
             PopulateLgrBox(_lgrList switch
             {
                 LgrListState.Loaded loaded => loaded.Items,
@@ -46,16 +46,31 @@ public partial class MainView
 
     private async Task PreloadCurrentLgr()
     {
-        var lgrName = _controller.Lev.LgrFile.ToLowerInvariant();
+        var document = ActiveDocument;
+        var lgr = await LoadLgr(document);
+        if (ReferenceEquals(document, ActiveDocument))
+        {
+            PopulateTextureBoxes(lgr);
+        }
+
+        foreach (var other in _views.Select(view => view.Document).Distinct().Where(d => d != document).ToList())
+        {
+            await LoadLgr(other);
+        }
+
+        InvalidateRenderingSettings();
+    }
+
+    private async Task<Lgr.Lgr?> LoadLgr(LevelDocument document)
+    {
+        var lgrName = document.Controller.Lev.LgrFile.ToLowerInvariant();
         var lgr = await _lgrCache.GetOrLoadLgr(lgrName);
         if (lgr == null && !string.Equals(lgrName, "default", StringComparison.OrdinalIgnoreCase))
         {
             lgr = await _lgrCache.GetOrLoadLgr("default");
         }
 
-        PopulateTextureBoxes(lgr);
-        _pendingSettingsUpdate = true;
-        RedrawScene();
+        return lgr;
     }
 
     private void PopulateTextureBoxes(Lgr.Lgr? lgr)
@@ -80,8 +95,8 @@ public partial class MainView
             var enabled = lgr != null;
             GroundComboBox.IsEnabled = enabled;
             SkyComboBox.IsEnabled = enabled;
-            SelectTexture(GroundComboBox, _controller.Lev.GroundTextureName, enabled);
-            SelectTexture(SkyComboBox, _controller.Lev.SkyTextureName, enabled);
+            SelectTexture(GroundComboBox, Controller.Lev.GroundTextureName, enabled);
+            SelectTexture(SkyComboBox, Controller.Lev.SkyTextureName, enabled);
         }
         finally
         {
@@ -113,21 +128,21 @@ public partial class MainView
 
         if (ReferenceEquals(comboBox, GroundComboBox))
         {
-            if (_controller.Lev.GroundTextureName == selected.Name)
+            if (Controller.Lev.GroundTextureName == selected.Name)
             {
                 return;
             }
 
-            _controller.Lev.GroundTextureName = selected.Name;
+            Controller.Lev.GroundTextureName = selected.Name;
         }
         else if (ReferenceEquals(comboBox, SkyComboBox))
         {
-            if (_controller.Lev.SkyTextureName == selected.Name)
+            if (Controller.Lev.SkyTextureName == selected.Name)
             {
                 return;
             }
 
-            _controller.Lev.SkyTextureName = selected.Name;
+            Controller.Lev.SkyTextureName = selected.Name;
         }
         else
         {
@@ -140,8 +155,7 @@ public partial class MainView
         }
 
         SetModified(LevModification.Start);
-        _pendingSettingsUpdate = true;
-        RedrawScene();
+        InvalidateActiveLevel();
     }
 
     private LgrDropdownItem CreateLgrDropdownItem(string filename)
@@ -152,7 +166,7 @@ public partial class MainView
 
     private void PopulateLgrBox(IReadOnlyList<LgrDropdownItem> entries)
     {
-        var levLgr = _controller.Lev.LgrFile.ToLowerInvariant();
+        var levLgr = Controller.Lev.LgrFile.ToLowerInvariant();
         var items = entries.ToList();
 
         _programmaticLgrChange = true;
@@ -241,14 +255,14 @@ public partial class MainView
             return;
         }
 
-        if (_controller.Lev.LgrFile.EqualsIgnoreCase(entry.Filename))
+        if (Controller.Lev.LgrFile.EqualsIgnoreCase(entry.Filename))
         {
             return;
         }
 
-        _controller.Lev.LgrFile = entry.Filename;
-        await PreloadCurrentLgr();
+        Controller.Lev.LgrFile = entry.Filename;
         SetModified(LevModification.GraphicElements);
+        await PreloadCurrentLgr();
     }
 
     private async void OnSelectLgrFolderClick(object? sender, RoutedEventArgs e)
@@ -269,7 +283,7 @@ public partial class MainView
         }
 
         Settings.LgrFolder = new Bookmark(folder.Name, bookmarkId);
-        await Settings.Save();
+        await SaveSettings();
         await RefreshLgrUi();
     }
 
@@ -285,12 +299,12 @@ public partial class MainView
                     name,
                     StringComparison.OrdinalIgnoreCase));
             Settings.DroppedLgrs.Add(new Bookmark(storageFile.Name, bookmarkId));
-            await Settings.Save();
+            await SaveSettings();
         }
 
-        _controller.Lev.LgrFile = name;
-        await RefreshLgrUi();
+        Controller.Lev.LgrFile = name;
         SetModified(LevModification.GraphicElements);
+        await RefreshLgrUi();
     }
 
     private union LgrListState(LgrListState.NotLoaded, LgrListState.Loading, LgrListState.Loaded)

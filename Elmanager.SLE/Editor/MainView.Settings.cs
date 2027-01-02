@@ -48,7 +48,7 @@ public partial class MainView
         var direction = e.Delta.Y > 0 ? 1 : -1;
         Settings.ToolbarIconSize += direction * LevelEditorSettings.ToolbarIconSizeStep;
         ApplyToolbarIconSize();
-        _ = Settings.Save();
+        _ = SaveSettings();
         e.Handled = true;
     }
 
@@ -77,7 +77,7 @@ public partial class MainView
             ? WindowState.Maximized
             : WindowState.Normal;
 
-        await Settings.Save();
+        await SaveSettings();
     }
 
     private void SyncRenderingSettings()
@@ -103,7 +103,7 @@ public partial class MainView
         Settings.ShowCrossHair = ShowCrossHairButton.IsChecked == true;
         Settings.SnapToGrid = SnapToGridButton.IsChecked == true;
         Settings.LockGrid = LockGridButton.IsChecked == true;
-        _ = Settings.Save();
+        _ = SaveSettings();
     }
 
     private void SyncRenderingSettingsToUi()
@@ -153,11 +153,11 @@ public partial class MainView
         var dialog = new SettingsDialog(Settings, Top.StorageProvider, () =>
         {
             ApplyToolbarIconSize();
-            _pendingSettingsUpdate = true;
-            RedrawScene();
+            InvalidateRenderingSettings();
         }, () =>
         {
             Settings = new LevelEditorSettings();
+            SyncOpenTabs();
             ApplyToolbarIconSize();
             SyncRenderingSettingsToUi();
             return Settings;
@@ -175,18 +175,17 @@ public partial class MainView
 
         _playController.Settings = Settings.PlayingSettings;
         ApplyShortcuts();
-        await Settings.Save();
+        await SaveSettings();
     }
 
     private void OnRenderingToggleChanged(object? sender, RoutedEventArgs e)
     {
-        if (_renderer == null)
+        if (ActiveView.Renderer == null)
         {
             return;
         }
 
         SyncRenderingSettings();
-        _pendingSettingsUpdate = true;
-        RedrawScene();
+        InvalidateRenderingSettings();
     }
 }
