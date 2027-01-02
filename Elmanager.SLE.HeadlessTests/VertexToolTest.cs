@@ -1,4 +1,3 @@
-using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Elmanager.SLE.HeadlessTests;
@@ -7,15 +6,15 @@ namespace Elmanager.SLE.HeadlessTests;
 public class VertexToolTest
 {
     [TestMethod]
-    public void CreatesTriangle() => RunInEditor(page =>
+    public void CreatesTriangle() => EditorPage.Run(page =>
     {
-        CreateTriangle(page);
+        page.CreateTriangle();
 
         page.ExpectLevelScreenshot("vertex-tool-triangle");
     });
 
     [TestMethod]
-    public void CreatesRectangle() => RunInEditor(page =>
+    public void CreatesRectangle() => EditorPage.Run(page =>
     {
         page.ClickVertexTool();
         page.MoveLevelPointer(0.34, 0.22);
@@ -28,9 +27,9 @@ public class VertexToolTest
     });
 
     [TestMethod]
-    public void AddsVerticesToExistingEdge() => RunInEditor(page =>
+    public void AddsVerticesToExistingEdge() => EditorPage.Run(page =>
     {
-        CreateTriangle(page);
+        page.CreateTriangle();
         page.MoveLevelPointer(0.455, 0.29);
         page.ClickLevel(0.455, 0.29);
         page.ClickLevel(0.455, 0.20);
@@ -38,21 +37,5 @@ public class VertexToolTest
         page.MovePointerAway();
 
         page.ExpectLevelScreenshot("vertex-tool-extended-edge");
-    });
-
-    private static void CreateTriangle(EditorPage page)
-    {
-        page.ClickVertexTool();
-        page.MoveLevelPointer(0.34, 0.22);
-        page.ClickLevel(0.38, 0.29);
-        page.ClickLevel(0.53, 0.29);
-        page.ClickLevel(0.45, 0.56);
-        page.RightClickLevel(0.47, 0.59);
-    }
-
-    private static void RunInEditor(Action<EditorPage> action) => HeadlessApp.Run(() =>
-    {
-        using var page = EditorPage.Open();
-        action(page);
     });
 }

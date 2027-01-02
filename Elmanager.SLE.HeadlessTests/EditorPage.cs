@@ -9,12 +9,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Elmanager.SLE.Editor;
 
 namespace Elmanager.SLE.HeadlessTests;
 
-internal sealed class EditorPage : IDisposable
+internal sealed partial class EditorPage : IDisposable
 {
     private const double ToolButtonX = 60;
     private const double FirstToolButtonY = 148;
@@ -26,11 +27,16 @@ internal sealed class EditorPage : IDisposable
     private readonly MainView _view;
     private readonly Window _window;
     private RawInputModifiers _modifiers;
+    private Point _pointer;
 
     private EditorPage()
     {
         _view = new MainView();
         _window = new Window { Width = 1440, Height = 900, Content = _view };
+        _window.Styles.Add(new Style(selector => selector.Is<TextBlock>())
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0.0) }
+        });
         _window.Show();
     }
 
@@ -44,9 +50,29 @@ internal sealed class EditorPage : IDisposable
         }
     }
 
-    public static EditorPage Open()
+    public static void Run(Action<EditorPage> action) => HeadlessApp.Run(() =>
     {
         DeleteSavedState();
+        using var page = Open();
+        action(page);
+    });
+
+    public static void RunWithReload(Action<EditorPage> beforeReload, Action<EditorPage> afterReload) =>
+        HeadlessApp.Run(() =>
+        {
+            DeleteSavedState();
+            using (var page = Open())
+            {
+                beforeReload(page);
+                page.Settle();
+            }
+
+            using var reloadedPage = Open();
+            afterReload(reloadedPage);
+        });
+
+    private static EditorPage Open()
+    {
         var page = new EditorPage();
         var stopwatch = Stopwatch.StartNew();
         while (page._view.ViewportLoadingIndicator.IsVisible)
@@ -64,7 +90,17 @@ internal sealed class EditorPage : IDisposable
         return page;
     }
 
+    public void ClickSelectTool() => ClickToolButton(0);
     public void ClickVertexTool() => ClickToolButton(1);
+    public void ClickDrawTool() => ClickToolButton(2);
+    public void ClickObjectTool() => ClickToolButton(3);
+    public void ClickPipeTool() => ClickToolButton(4);
+    public void ClickEllipseTool() => ClickToolButton(5);
+    public void ClickPolyOpTool() => ClickToolButton(6);
+    public void ClickFrameTool() => ClickToolButton(7);
+    public void ClickSmoothenTool() => ClickToolButton(8);
+    public void ClickCutConnectTool() => ClickToolButton(9);
+    public void ClickAutoGrassTool() => ClickToolButton(10);
 
     public void MovePointerAway() => MoveTo(new Point(ToolButtonX, _window.Height - 100));
 
@@ -73,6 +109,52 @@ internal sealed class EditorPage : IDisposable
     public void ClickLevel(double x, double y) => Click(LevelPoint(x, y), MouseButton.Left);
 
     public void RightClickLevel(double x, double y) => Click(LevelPoint(x, y), MouseButton.Right);
+
+    public void ClickLevelPolygon(params (double X, double Y)[] coords)
+    {
+        MoveTo(LevelPoint(coords[0].X, coords[0].Y) + new Vector(-40, -40));
+        foreach (var (x, y) in coords)
+        {
+            ClickLevel(x, y);
+        }
+
+        Click(LevelPoint(coords[^1].X, coords[^1].Y) + new Vector(20, 20), MouseButton.Right);
+    }
+
+    public void CreateTriangle()
+    {
+        ClickVertexTool();
+        MoveLevelPointer(0.34, 0.22);
+        ClickLevel(0.38, 0.29);
+        ClickLevel(0.53, 0.29);
+        ClickLevel(0.45, 0.56);
+        RightClickLevel(0.47, 0.59);
+    }
+
+    public void DragLevel(params (double X, double Y)[] path) => DragLevel(MouseButton.Left, path);
+
+    public void DragLevel(MouseButton button, params (double X, double Y)[] path)
+    {
+        var point = LevelPoint(path[0].X, path[0].Y);
+        MoveTo(point);
+        _window.MouseDown(point, button, _modifiers);
+        _modifiers |= ButtonModifier(button);
+        foreach (var (x, y) in path[1..])
+        {
+            point = LevelPoint(x, y);
+            MoveTo(point);
+        }
+
+        _modifiers &= ~ButtonModifier(button);
+        _window.MouseUp(point, button, _modifiers);
+        RunJobs();
+    }
+
+    public void PressPlus() => Press(Key.OemPlus, PhysicalKey.Equal, "+");
+
+    public void PressMinus() => Press(Key.OemMinus, PhysicalKey.Minus, "-");
+
+    public void PressSpace() => Press(Key.Space, PhysicalKey.Space, " ");
 
     public void HoldShift(Action action)
     {
@@ -93,11 +175,13 @@ internal sealed class EditorPage : IDisposable
 
     private static void DeleteSavedState()
     {
-        foreach (var file in Directory.GetFiles(AppContext.BaseDirectory, "sle_*"))
+        foreach (var file in GetSavedFiles())
         {
             File.Delete(file);
         }
     }
+
+    private static string[] GetSavedFiles() => Directory.GetFiles(AppContext.BaseDirectory, "sle_*");
 
     private static void RunJobs()
     {
@@ -111,17 +195,37 @@ internal sealed class EditorPage : IDisposable
         RunJobs();
         foreach (var view in _view.Views)
         {
-            if (!_targets.TryGetValue(view, out var target))
-            {
-                target = new OffscreenTarget(HeadlessApp.Gl);
-                _targets.Add(view, target);
-            }
-
-            var size = PixelSize.FromSize(view.Surface.Bounds.Size, 1);
-            target.Bind(size);
-            _view.DoRenderScene(view, size, 1);
+            Render(view);
         }
 
+        RunJobs();
+    }
+
+    private void Render(LevelView view)
+    {
+        if (!_targets.TryGetValue(view, out var target))
+        {
+            target = new OffscreenTarget(HeadlessApp.Gl);
+            _targets.Add(view, target);
+        }
+
+        var size = PixelSize.FromSize(view.Surface.Bounds.Size, 1);
+        target.Bind(size);
+        _view.DoRenderScene(view, size, 1);
+    }
+
+    private static RawInputModifiers ButtonModifier(MouseButton button) => button switch
+    {
+        MouseButton.Left => RawInputModifiers.LeftMouseButton,
+        MouseButton.Middle => RawInputModifiers.MiddleMouseButton,
+        MouseButton.Right => RawInputModifiers.RightMouseButton,
+        _ => throw new ArgumentOutOfRangeException(nameof(button))
+    };
+
+    private void Press(Key key, PhysicalKey physicalKey, string symbol)
+    {
+        _window.KeyPress(key, _modifiers, physicalKey, symbol);
+        _window.KeyRelease(key, _modifiers, physicalKey, symbol);
         RunJobs();
     }
 

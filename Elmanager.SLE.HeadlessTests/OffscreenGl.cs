@@ -39,6 +39,7 @@ internal static partial class OffscreenGl
 
         var library = NativeLibrary.Load(Cgl);
         var gl = GL.GetApi(name => NativeLibrary.TryGetExport(library, name, out var address) ? address : 0);
+        gl.Enable(EnableCap.ProgramPointSize);
         GlProvider.Initialize(gl);
         return gl;
     }

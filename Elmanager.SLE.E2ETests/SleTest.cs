@@ -25,17 +25,8 @@ public class SleTest : PageTest
     protected Task ClickSelectTool() => ClickToolButton(0);
     protected Task ClickVertexTool() => ClickToolButton(1);
     protected Task ClickDrawTool() => ClickToolButton(2);
-    protected Task ClickObjectTool() => ClickToolButton(3);
-    protected Task ClickPipeTool() => ClickToolButton(4);
-    protected Task ClickEllipseTool() => ClickToolButton(5);
-    protected Task ClickPolyOpTool() => ClickToolButton(6);
-    protected Task ClickFrameTool() => ClickToolButton(7);
-    protected Task ClickSmoothenTool() => ClickToolButton(8);
-    protected Task ClickCutConnectTool() => ClickToolButton(9);
-    protected Task ClickAutoGrassTool() => ClickToolButton(10);
     protected Task ClickPictureTool() => ClickToolButton(11);
     protected Task ClickTextTool() => ClickToolButton(12);
-    protected Task ClickCustomShapeTool() => ClickToolButton(13);
 
     protected async Task ClickBrowserViewport(
         double x,
@@ -86,23 +77,8 @@ public class SleTest : PageTest
     protected Task MovePointerAway() =>
         MoveBrowserViewportPointer(0, 1, ToolButtonX, -100);
 
-    protected async Task DragLevelViewport(params (double X, double Y)[] path)
-    {
-        await MoveLevelViewportPointer(path[0].X, path[0].Y);
-        await Page.Mouse.DownAsync();
-        foreach (var (x, y) in path[1..])
-        {
-            await MoveLevelViewportPointer(x, y);
-        }
-
-        await Page.Mouse.UpAsync();
-    }
-
     protected Task ClickLevelViewport(double x, double y) =>
         ClickLevelViewport(x, y, MouseButton.Left);
-
-    protected Task RightClickLevelViewport(double x, double y) =>
-        ClickLevelViewport(x, y, MouseButton.Right);
 
     protected async Task ExpectLevelViewportScreenshotAsync(string name)
     {
