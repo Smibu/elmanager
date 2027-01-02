@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using AvaloniaDialogs.Views;
-using Elmanager.LevelEditor;
 
 namespace Elmanager.SLE.Editor;
 
@@ -13,7 +12,7 @@ public partial class MainView
     private async void OnDeleteLevClick(object? sender, RoutedEventArgs e)
     {
         var document = ActiveDocument;
-        var storageFile = document.Controller.EditorLev.StorageFile;
+        var storageFile = document.File?.StorageFile;
         if (storageFile == null)
         {
             return;
@@ -39,10 +38,9 @@ public partial class MainView
             deleted = true;
 
             if (nextLevel == null || !await OpenLevelFromStorageFile(
-                    nextLevel, lev => InitializeLevel(document, lev, LevSaveState.Saved)))
+                    nextLevel, (lev, state) => InitializeLevel(document, lev, state)))
             {
-                var blankLevel = await CreateBlankLevel();
-                await InitializeLevel(document, blankLevel, LevSaveState.New);
+                await InitializeLevel(document, await CreateBlankLevel(), new DocumentState.New());
                 await SaveSettings();
             }
         }

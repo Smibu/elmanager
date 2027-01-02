@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Elmanager.Lev;
 using Elmanager.LevelEditor;
 using Elmanager.LevelEditor.Tools;
 using Elmanager.Rendering.Camera;
@@ -47,21 +48,21 @@ public partial class MainView
 
     private static string GetAutosavePath(string autosaveFile) => Path.Combine(AutosaveDir, autosaveFile);
 
-    private LevelDocument CreateDocument(SleEditorLev lev, LevSaveState saveState, string autosaveFile)
+    private LevelDocument CreateDocument(Level lev, DocumentState state, string autosaveFile)
     {
-        var document = new LevelDocument(new LevelEditorController<SleEditorLev>(this, lev), autosaveFile);
-        SetDocumentLevel(document, lev, saveState);
+        var controller = new LevelEditorController<SleEditorLev>(this, new SleEditorLev(lev));
+        var document = new LevelDocument(controller, state, autosaveFile);
+        SetDocumentLevel(document, lev, state);
         return document;
     }
 
-    private async Task<LevelDocument> AddTab(LevelView view, SleEditorLev lev, LevSaveState saveState)
+    private async Task AddTab(LevelView view, Level lev, DocumentState state)
     {
-        var document = CreateDocument(lev, saveState, GetUnusedAutosaveFile());
+        var document = CreateDocument(lev, state, GetUnusedAutosaveFile());
         var tab = GetOrAddTab(view, document);
         await Autosave(document);
         await SwitchTo(view, tab);
         await SaveSettings();
-        return document;
     }
 
     private LevelTab GetOrAddTab(LevelView view, LevelDocument document)
@@ -210,7 +211,7 @@ public partial class MainView
 
         if (_views.Count == 1 && view.Tabs.Count == 1)
         {
-            await InitializeLevel(tab.Document, await CreateBlankLevel(), LevSaveState.New);
+            await InitializeLevel(tab.Document, await CreateBlankLevel(), new DocumentState.New());
             await SaveSettings();
             return;
         }
@@ -246,7 +247,7 @@ public partial class MainView
 
     private async Task<bool> ConfirmCloseTab(LevelView view, LevelTab tab)
     {
-        if (!IsOpenElsewhere(tab) && tab.Document.SaveState == LevSaveState.Unsaved)
+        if (!IsOpenElsewhere(tab) && tab.Document.State is DocumentState.Unsaved)
         {
             await SwitchTo(view, tab);
             if (!await ConfirmDiscardUnsavedChanges(tab.Document))
@@ -480,7 +481,7 @@ public partial class MainView
     private void ConnectTabStrip(LevelView view)
     {
         var strip = view.TabStrip;
-        strip.NewTabRequested += async () => await AddTab(view, await CreateBlankLevel(), LevSaveState.New);
+        strip.NewTabRequested += async () => await AddTab(view, await CreateBlankLevel(), new DocumentState.New());
         strip.TabSelected += async tab => await SwitchTo(view, tab);
         strip.TabPressed += async tab => await ShowTab(view, tab);
         strip.TabCloseRequested += async tab => await CloseTab(view, tab);
@@ -569,13 +570,6 @@ public partial class MainView
         }
     }
 
-    private static void UpdateHeader(LevelDocument document)
-    {
-        var filename = document.Controller.EditorLev.StorageFile?.Name;
-        var levelName = filename != null ? Path.GetFileNameWithoutExtension(filename) : "New";
-        document.Header = document.SaveState == LevSaveState.Unsaved ? $"{levelName}*" : levelName;
-    }
-
     private async Task RestoreTabs()
     {
         var session = Settings.Session ?? new SavedSession(
@@ -584,11 +578,9 @@ public partial class MainView
         var documents = new Dictionary<int, LevelDocument>();
         for (var i = 0; i < session.Tabs.Count; i++)
         {
-            if (await LoadSavedTab(session.Tabs[i]) is var (lev, saveState))
+            if (await LoadSavedTab(session.Tabs[i]) is var (lev, state))
             {
-                var document = CreateDocument(lev, saveState, session.Tabs[i].AutosaveFile);
-                document.SavedFile = lev.StorageFile is null ? null : session.Tabs[i].SavedFile;
-                documents.Add(i, document);
+                documents.Add(i, CreateDocument(lev, state, session.Tabs[i].AutosaveFile));
             }
         }
 
@@ -598,7 +590,7 @@ public partial class MainView
         }
         else
         {
-            await InitializeLevel(ActiveDocument, await CreateBlankLevel(), LevSaveState.New);
+            await InitializeLevel(ActiveDocument, await CreateBlankLevel(), new DocumentState.New());
         }
 
         _tabsRestored = true;
@@ -661,7 +653,8 @@ public partial class MainView
     {
         var documents = Documents.ToList();
         var tabs = documents
-            .Select(document => new OpenTab(document.SavedFile, document.SaveState, document.AutosaveFile))
+            .Select(document => new OpenTab(
+                document.File?.Bookmark, document.State.SaveState, document.AutosaveFile))
             .ToList();
         var root = ViewPanel.Aggregate<SavedNode>(
             item => CreateSavedView((LevelView)item),
@@ -682,8 +675,8 @@ public partial class MainView
         }
 
         Settings.Session = CreateSession();
-        Settings.SavedFile = ActiveDocument.SavedFile;
-        Settings.SaveState = ActiveDocument.SaveState;
+        Settings.SavedFile = ActiveDocument.File?.Bookmark;
+        Settings.SaveState = ActiveDocument.State.SaveState;
     }
 
     private async Task SaveSettings()
@@ -701,7 +694,7 @@ public partial class MainView
     }
 
     private async void OnNewTabClick(object? sender, RoutedEventArgs e) =>
-        await AddTab(ActiveView, await CreateBlankLevel(), LevSaveState.New);
+        await AddTab(ActiveView, await CreateBlankLevel(), new DocumentState.New());
 
     private async void OnCloseTabClick(object? sender, RoutedEventArgs e) => await CloseTab(ActiveView, ActiveTab);
 

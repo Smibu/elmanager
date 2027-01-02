@@ -25,11 +25,11 @@ public partial class MainView
 
     private void UpdateSaveButtons()
     {
-        var enable = ActiveDocument.SaveState is LevSaveState.Unsaved or LevSaveState.New;
+        var enable = ActiveDocument.State is not DocumentState.Saved;
         SaveButton.IsEnabled = enable;
         SaveMenuItem.IsEnabled = enable;
 
-        var hasLevelFile = Controller.EditorLev.StorageFile != null;
+        var hasLevelFile = ActiveDocument.File is not null;
         RenameButton.IsEnabled = hasLevelFile;
         DeleteButton.IsEnabled = hasLevelFile;
         DeleteLevMenuItem.IsEnabled = hasLevelFile;
@@ -51,7 +51,7 @@ public partial class MainView
             return;
         }
 
-        ActiveDocument.SaveState = LevSaveState.Unsaved;
+        ActiveDocument.MarkModified();
         UpdateSaveButtons();
         UpdateAppTitle();
     }
@@ -149,7 +149,7 @@ public partial class MainView
 
     private async Task Save(LevelDocument document)
     {
-        if (document.Controller.EditorLev.StorageFile is { } storageFile)
+        if (document.File is { StorageFile: var storageFile })
         {
             await SaveToStorageFile(document, storageFile, true);
             return;
@@ -174,22 +174,15 @@ public partial class MainView
                 UpdateBestTimesUi();
             }
 
+            var file = await CreateLevelFile(storageFile);
             controller.MarkSaved();
             controller.SetNotModified();
-            controller.SetEditorLev(controller.EditorLev with { StorageFile = storageFile });
+            document.State = new DocumentState.Saved(file);
             if (saveAsFresh)
             {
                 InvalidateLevelFileCache();
             }
 
-            var bookmarkId = await storageFile.SaveBookmarkAsync();
-            if (bookmarkId != null)
-            {
-                document.SavedFile = new Bookmark(storageFile.Name, bookmarkId);
-            }
-
-            document.SaveState = LevSaveState.Saved;
-            UpdateHeader(document);
             UpdateSaveButtons();
             UpdateAppTitle();
             await SaveSettings();
@@ -200,11 +193,26 @@ public partial class MainView
         }
     }
 
+    private async Task<LevelFile> CreateLevelFile(IStorageFile storageFile)
+    {
+        try
+        {
+            var bookmarkId = await storageFile.SaveBookmarkAsync();
+            return new LevelFile(
+                storageFile, bookmarkId is null ? null : new Bookmark(storageFile.Name, bookmarkId));
+        }
+        catch (Exception ex)
+        {
+            LogException(ex, $"Could not remember the location of \"{storageFile.Name}\".");
+            return new LevelFile(storageFile, null);
+        }
+    }
+
     private async void OnSaveAsPictureClick(object? sender, RoutedEventArgs e)
     {
         try
         {
-            var levelFileName = Controller.EditorLev.StorageFile?.Name ?? "Untitled";
+            var levelFileName = ActiveDocument.File?.StorageFile.Name ?? "Untitled";
             var file = await Top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Save Level as Picture",
@@ -279,7 +287,7 @@ public partial class MainView
 
     private async Task<bool> ConfirmDiscardUnsavedChanges(LevelDocument document)
     {
-        if (document.SaveState is LevSaveState.Saved or LevSaveState.New)
+        if (document.State is not DocumentState.Unsaved)
         {
             return true;
         }
@@ -300,7 +308,7 @@ public partial class MainView
         if (result.Value == ThreefoldDialog.ButtonType.Positive)
         {
             await Save(document);
-            return document.SaveState == LevSaveState.Saved;
+            return document.State is DocumentState.Saved;
         }
 
         return true;

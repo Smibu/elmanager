@@ -70,7 +70,7 @@ public partial class MainView : UserControl, ILevelEditor
         _playController = new PlayController(_gameLoopRunner);
         _playController.PlayingPaused += OnPlayingPaused;
         var document = CreateDocument(
-            CreateNewEditorLevel(Level.FromDimensions(50, 50)), LevSaveState.New, DefaultAutosaveFile);
+            CreateNewEditorLevel(Level.FromDimensions(50, 50)), new DocumentState.New(), DefaultAutosaveFile);
         var tab = new LevelTab(document);
         ActiveView = CreateView([tab], tab);
         _views.Add(ActiveView);
@@ -189,7 +189,6 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void UpdateAppTitle()
     {
-        UpdateHeader(ActiveDocument);
         var title = App.TitleWithVersion($"{ActiveDocument.Header} - SLE");
 
         if (OperatingSystem.IsBrowser())
@@ -223,7 +222,7 @@ public partial class MainView : UserControl, ILevelEditor
         Controller.SetModified(value, ActiveView.Renderer!, _currentTool, _playController, Settings);
         if (value != LevModification.Nothing)
         {
-            ActiveDocument.SaveState = LevSaveState.Unsaved;
+            ActiveDocument.MarkModified();
             UpdateSaveButtons();
             UpdateAppTitle();
             _ = Autosave(ActiveDocument);
@@ -291,7 +290,7 @@ public partial class MainView : UserControl, ILevelEditor
                 return;
             }
 
-            await ReplaceLevel(tab, await CreateBlankLevel(), LevSaveState.New);
+            await ReplaceLevel(tab, await CreateBlankLevel(), new DocumentState.New());
             await SaveSettings();
         }
         catch (Exception ex)

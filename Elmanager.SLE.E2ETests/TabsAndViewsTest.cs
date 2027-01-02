@@ -237,6 +237,31 @@ public class TabsAndViewsTest : SleTest
     }
 
     [TestMethod]
+    public async Task KeepsSavedFileAfterReload()
+    {
+        await Page.AddInitScriptAsync("""
+            globalThis.showSaveFilePicker = async () => {
+                const root = await navigator.storage.getDirectory();
+                return await root.getFileHandle("saved.lev", { create: true });
+            };
+            """);
+        await Page.OpenAndWaitForFirstRender();
+        await DrawTriangle(0.35);
+        await PressAndWait("ControlOrMeta+T");
+        await PressAndWait("Control+Tab");
+        await PressAndWait("ControlOrMeta+S");
+        await Page.WaitForTimeoutAsync(1000);
+        await MovePointerAway();
+        await ExpectPageScreenshot("tabs-saved-file");
+
+        await Page.OpenAndWaitForFirstRender();
+        await ClickVertexTool();
+        await MovePointerAway();
+        await Page.WaitForTimeoutAsync(500);
+        await ExpectPageScreenshot("tabs-saved-file-restored");
+    }
+
+    [TestMethod]
     public async Task DraggingTabToEdgeCreatesView()
     {
         await Page.OpenAndWaitForFirstRender();

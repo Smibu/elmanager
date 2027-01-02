@@ -70,7 +70,7 @@ public partial class MainView
             }
 
             var tab = ActiveTab;
-            var currentFile = tab.Document.Controller.EditorLev.StorageFile;
+            var currentFile = tab.Document.File?.StorageFile;
             var currentFileName = currentFile?.Name;
             var currentIndex = currentFile == null
                 ? -1
@@ -155,7 +155,7 @@ public partial class MainView
 
     private void InvalidateLevelFileCache()
     {
-        var openFiles = Documents.Select(document => document.Controller.EditorLev.StorageFile).ToList();
+        var openFiles = Documents.Select(document => document.File?.StorageFile).ToList();
         if (_levelFileCache is { } cache)
         {
             foreach (var level in cache.Files)
@@ -187,7 +187,7 @@ public partial class MainView
         return levels;
     }
 
-    private async Task<(SleEditorLev Lev, LevSaveState SaveState)?> LoadSavedTab(OpenTab savedTab)
+    private async Task<(Level Lev, DocumentState State)?> LoadSavedTab(OpenTab savedTab)
     {
         IStorageFile? storageFile = null;
         var bookmark = savedTab.SavedFile;
@@ -203,22 +203,23 @@ public partial class MainView
             }
         }
 
+        var file = storageFile is null ? null : new LevelFile(storageFile, bookmark);
         var canReadSavedFile = storageFile != null &&
                                bookmark != null &&
                                await bookmark.HasFileReadPermissionAsync();
 
         if (savedTab.SaveState == LevSaveState.Saved &&
             canReadSavedFile &&
-            storageFile != null &&
-            await TryReadLevel(storageFile) is { } savedLevel)
+            file is not null &&
+            await TryReadLevel(file.StorageFile) is { } savedLevel)
         {
-            return (new SleEditorLev(savedLevel, storageFile), LevSaveState.Saved);
+            return (savedLevel, new DocumentState.Saved(file));
         }
 
         try
         {
             var autosavedLevel = await ReadLevelFromPath(GetAutosavePath(savedTab.AutosaveFile));
-            return (new SleEditorLev(autosavedLevel, storageFile), savedTab.SaveState);
+            return (autosavedLevel, DocumentState.Restore(savedTab.SaveState, file));
         }
         catch (FileNotFoundException)
         {
@@ -228,9 +229,9 @@ public partial class MainView
             LogException(ex, "Could not load the autosaved level.");
         }
 
-        if (canReadSavedFile && storageFile != null && await TryReadLevel(storageFile) is { } level)
+        if (canReadSavedFile && file is not null && await TryReadLevel(file.StorageFile) is { } level)
         {
-            return (new SleEditorLev(level, storageFile), LevSaveState.Saved);
+            return (level, new DocumentState.Saved(file));
         }
 
         return null;
@@ -282,10 +283,10 @@ public partial class MainView
     }
 
     private Task<bool> OpenLevelInTab(LevelTab tab, IStorageFile storageFile) =>
-        OpenLevelFromStorageFile(storageFile, lev => ReplaceLevel(tab, lev, LevSaveState.Saved));
+        OpenLevelFromStorageFile(storageFile, (lev, state) => ReplaceLevel(tab, lev, state));
 
     private async Task<bool> OpenLevelFromStorageFile(
-        IStorageFile storageFile, Func<SleEditorLev, Task<LevelDocument>> showLevel)
+        IStorageFile storageFile, Func<Level, DocumentState, Task> showLevel)
     {
         if (await TryReadLevel(storageFile) is not { } level)
         {
@@ -294,11 +295,7 @@ public partial class MainView
 
         try
         {
-            var document = await showLevel(new SleEditorLev(level, storageFile));
-            var bookmarkId = await storageFile.SaveBookmarkAsync();
-            document.SavedFile = bookmarkId is null
-                ? null
-                : new Bookmark(storageFile.Name, bookmarkId);
+            await showLevel(level, new DocumentState.Saved(await CreateLevelFile(storageFile)));
             await SaveSettings();
             return true;
         }
@@ -334,11 +331,11 @@ public partial class MainView
 
     private async Task OpenInternalLevelFile(LevelTab tab, string path)
     {
-        await ReplaceLevel(tab, new SleEditorLev(await ReadLevelFromPath(path), null), LevSaveState.New);
+        await ReplaceLevel(tab, await ReadLevelFromPath(path), new DocumentState.New());
         await SaveSettings();
     }
 
-    private async Task<SleEditorLev> CreateBlankLevel()
+    private async Task<Level> CreateBlankLevel()
     {
         var level = Level.FromDimensions(50, 50);
         var bookmark = Settings.LevelTemplate;
@@ -367,41 +364,39 @@ public partial class MainView
         return CreateNewEditorLevel(level);
     }
 
-    private SleEditorLev CreateNewEditorLevel(Level level)
+    private Level CreateNewEditorLevel(Level level)
     {
         if (!Settings.UseFilenameForTitle)
         {
             level.Title = Settings.DefaultTitle;
         }
 
-        return new SleEditorLev(level, null);
+        return level;
     }
 
-    private async Task<LevelDocument> ReplaceLevel(LevelTab tab, SleEditorLev lev, LevSaveState saveState)
+    private async Task ReplaceLevel(LevelTab tab, Level lev, DocumentState state)
     {
         if (!IsOpenElsewhere(tab))
         {
-            return await InitializeLevel(tab.Document, lev, saveState);
+            await InitializeLevel(tab.Document, lev, state);
+            return;
         }
 
         var view = FindViewOf(tab);
-        var document = await AddTab(view ?? ActiveView, lev, saveState);
+        await AddTab(view ?? ActiveView, lev, state);
         if (view is not null)
         {
             await RemoveTab(view, tab);
             await SaveSettings();
         }
-
-        return document;
     }
 
-    private async Task<LevelDocument> InitializeLevel(
-        LevelDocument document, SleEditorLev lev, LevSaveState saveState)
+    private async Task InitializeLevel(LevelDocument document, Level lev, DocumentState state)
     {
         await ShowDocument(document);
         if (!ReferenceEquals(document, ActiveDocument))
         {
-            return document;
+            return;
         }
 
         await StopPlaying();
@@ -409,7 +404,7 @@ public partial class MainView
         LeaveCurrentTool();
         lock (_levelModificationLock)
         {
-            SetDocumentLevel(document, lev, saveState);
+            SetDocumentLevel(document, lev, state);
             foreach (var tab in _views.SelectMany(view => view.Tabs)
                          .Where(tab => ReferenceEquals(tab.Document, document)))
             {
@@ -422,22 +417,15 @@ public partial class MainView
         _currentTool.Activate();
         await Autosave(document);
         await RefreshLevelUi();
-        return document;
     }
 
-    private void SetDocumentLevel(LevelDocument document, SleEditorLev lev, LevSaveState saveState)
+    private void SetDocumentLevel(LevelDocument document, Level lev, DocumentState state)
     {
-        lev.Lev.UpdateGrass(Settings.RenderingSettings.GrassZoom);
-        document.Controller.SetEditorLev(lev);
+        lev.UpdateGrass(Settings.RenderingSettings.GrassZoom);
+        document.Controller.SetEditorLev(new SleEditorLev(lev));
         document.Controller.ClearHistory();
-        document.Title = lev.Lev.Title;
-        document.SaveState = saveState;
-        if (lev.StorageFile == null)
-        {
-            document.SavedFile = null;
-        }
-
-        UpdateHeader(document);
+        document.Title = lev.Title;
+        document.State = state;
     }
 
     private async Task RefreshLevelUi()
@@ -481,7 +469,7 @@ public partial class MainView
             else
             {
                 await OpenLevelFromStorageFile(
-                    file, lev => AddTab(ActiveView, lev, LevSaveState.Saved));
+                    file, (lev, state) => AddTab(ActiveView, lev, state));
             }
         }
     }
@@ -497,7 +485,7 @@ public partial class MainView
     private LevelDocument? FindDocumentWithFile(IStorageFile file) =>
         file.TryGetLocalPath() is { } path
             ? Documents.FirstOrDefault(
-                document => document.Controller.EditorLev.StorageFile?.TryGetLocalPath() == path)
+                document => document.File?.StorageFile.TryGetLocalPath() == path)
             : null;
 
     private sealed class LevelFileEntry(string name, IStorageFile? storageFile)

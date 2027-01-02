@@ -3,7 +3,6 @@ using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Elmanager.LevelEditor;
 using Elmanager.SLE.Dialogs;
 using Elmanager.SLE.Platform;
 
@@ -14,7 +13,7 @@ public partial class MainView
     private async void OnRenameLevClick(object? sender, RoutedEventArgs e)
     {
         var document = ActiveDocument;
-        var storageFile = document.Controller.EditorLev.StorageFile;
+        var storageFile = document.File?.StorageFile;
         if (storageFile == null)
         {
             return;
@@ -43,25 +42,12 @@ public partial class MainView
             return;
         }
 
+        var file = await CreateLevelFile(renamedFile);
         InvalidateLevelFileCache();
-        document.Controller.SetEditorLev(document.Controller.EditorLev with { StorageFile = renamedFile });
+        document.State = document.State.WithFile(file);
         storageFile.Dispose();
         UpdateSaveButtons();
         UpdateAppTitle();
-
-        try
-        {
-            var bookmarkId = await renamedFile.SaveBookmarkAsync();
-            document.SavedFile = bookmarkId is null
-                ? null
-                : new Bookmark(renamedFile.Name, bookmarkId);
-            await SaveSettings();
-        }
-        catch (Exception ex)
-        {
-            LogException(
-                ex,
-                $"The level was renamed to \"{newFileName}\", but it could not be saved as the last opened level.");
-        }
+        await SaveSettings();
     }
 }
