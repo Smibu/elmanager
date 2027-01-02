@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -176,6 +177,7 @@ public partial class MainView
         _playController.Settings = Settings.PlayingSettings;
         ApplyShortcuts();
         await SaveSettings();
+        Console.WriteLine("Settings saved");
     }
 
     private void OnRenderingToggleChanged(object? sender, RoutedEventArgs e)

@@ -71,17 +71,16 @@ public class SleTest : PageTest
 
     protected async Task AssignShortcut(string search, string key)
     {
-        await Page.Keyboard.PressAsync("F7");
-        await Page.WaitForTimeoutAsync(500);
+        await Page.RunAndWaitForSettingsDialog(() => Page.Keyboard.PressAsync("F7"));
+        await Page.WaitForNextFrame();
         await ClickBrowserViewport(0.5, 0.5, 75, -229);
-        await Page.WaitForTimeoutAsync(300);
+        await Page.WaitForNextFrame();
         await ClickBrowserViewport(0.5, 0.5, -89, -188);
         await Page.Keyboard.TypeAsync(search);
-        await Page.WaitForTimeoutAsync(300);
+        await Page.WaitForNextFrame();
         await ClickBrowserViewport(0.5, 0.5, 16, -112);
         await Page.Keyboard.PressAsync(key);
-        await ClickBrowserViewport(0.5, 0.5, 211, 257);
-        await Page.WaitForTimeoutAsync(300);
+        await Page.RunAndWaitForSettingsSave(() => ClickBrowserViewport(0.5, 0.5, 211, 257));
     }
 
     protected Task MovePointerAway() =>

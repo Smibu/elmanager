@@ -35,6 +35,12 @@ internal partial class SettingsDialog : BaseDialog<bool>
         SetSettings(settings, selectedCategory);
     }
 
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => Console.WriteLine("Settings dialog ready"));
+    }
+
     private void SetSettings(LevelEditorSettings settings, string? selectedCategory = null)
     {
         CancelKeyCapture();
