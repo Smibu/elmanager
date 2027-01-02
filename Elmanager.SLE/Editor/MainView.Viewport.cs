@@ -179,7 +179,7 @@ public partial class MainView
             if (documentChanges)
             {
                 _currentTool.Activate();
-                if (view is null)
+                if (view is null && ActiveView.Renderer is not null)
                 {
                     _currentTool.MouseMove(ActiveView.LastMouseCoords);
                     SetPendingModification(_currentTool.MouseOutOfEditor());
