@@ -568,51 +568,40 @@ public partial class MainView
 
     private async Task RestoreTabs()
     {
-        var savedTabs = Settings.OpenTabs.Count > 0
-            ? Settings.OpenTabs.ToList()
-            : [new OpenTab(Settings.SavedFile, Settings.SaveState, DefaultAutosaveFile)];
-        var savedLayout = Settings.Layout;
+        var session = Settings.Session ?? new SavedSession(
+            [new OpenTab(Settings.SavedFile, Settings.SaveState, DefaultAutosaveFile)],
+            new SavedLayout(new SavedNode.View([0], 0), 0));
         var documents = new Dictionary<int, LevelDocument>();
-        for (var i = 0; i < savedTabs.Count; i++)
+        for (var i = 0; i < session.Tabs.Count; i++)
         {
-            if (await LoadSavedTab(savedTabs[i]) is var (lev, saveState))
+            if (await LoadSavedTab(session.Tabs[i]) is var (lev, saveState))
             {
-                var document = CreateDocument(lev, saveState, savedTabs[i].AutosaveFile);
-                document.SavedFile = lev.StorageFile is null ? null : savedTabs[i].SavedFile;
+                var document = CreateDocument(lev, saveState, session.Tabs[i].AutosaveFile);
+                document.SavedFile = lev.StorageFile is null ? null : session.Tabs[i].SavedFile;
                 documents.Add(i, document);
             }
         }
 
-        if (documents.Count == 0)
+        if (session.Layout.KeepTabs(documents.ContainsKey) is { } layout)
         {
-            await InitializeLevel(ActiveDocument, await CreateBlankLevel(), LevSaveState.New);
+            await RestoreLayout(layout, documents);
         }
         else
         {
-            await RestoreLayout(savedLayout?.KeepTabs(documents.ContainsKey), documents);
+            await InitializeLevel(ActiveDocument, await CreateBlankLevel(), LevSaveState.New);
         }
 
         _tabsRestored = true;
         await SaveSettings();
     }
 
-    private async Task RestoreLayout(SavedLayout? layout, Dictionary<int, LevelDocument> documents)
+    private async Task RestoreLayout(SavedLayout layout, Dictionary<int, LevelDocument> documents)
     {
         var initialDocument = ActiveDocument;
         var selectedTabs = new Dictionary<LevelView, LevelTab>();
-        var viewToActivate = ActiveView;
-        if (layout is not null)
-        {
-            RestoreNode(ActiveView, layout);
-        }
+        RestoreNode(ActiveView, layout.Root);
 
-        foreach (var document in documents.Values.Except(Documents).ToList())
-        {
-            var tab = new LevelTab(document);
-            viewToActivate.TabStrip.InsertTab(viewToActivate.Tabs.Count, tab);
-            selectedTabs.TryAdd(viewToActivate, tab);
-        }
-
+        var viewToActivate = (LevelView)ViewPanel.Items[layout.ActiveView];
         await SwitchTo(viewToActivate, selectedTabs[viewToActivate]);
         lock (_levelModificationLock)
         {
@@ -632,62 +621,63 @@ public partial class MainView
         await PreloadCurrentLgr();
         return;
 
-        void RestoreNode(LevelView view, SavedLayout node)
+        void RestoreNode(LevelView view, SavedNode node)
         {
-            if (node.Split is { First: { } first, Second: { } second } split)
+            switch (node)
             {
-                var secondView = CreateView(new LevelTab(initialDocument));
-                lock (_levelModificationLock)
-                {
-                    _views.Add(secondView);
-                }
-
-                ViewPanel.Split(
-                    view, split.IsVertical ? Orientation.Vertical : Orientation.Horizontal, secondView, split.Ratio);
-                RestoreNode(view, first);
-                RestoreNode(secondView, second);
-            }
-            else if (node.View is { Tabs: { } tabs } savedView)
-            {
-                foreach (var index in tabs)
-                {
-                    var tab = new LevelTab(documents[index]);
-                    view.TabStrip.InsertTab(view.Tabs.Count, tab);
-                    if (index == savedView.SelectedTab || !selectedTabs.ContainsKey(view))
+                case SavedNode.Split split:
+                    var secondView = CreateView(new LevelTab(initialDocument));
+                    lock (_levelModificationLock)
                     {
-                        selectedTabs[view] = tab;
+                        _views.Add(secondView);
                     }
-                }
 
-                if (savedView.IsActive)
-                {
-                    viewToActivate = view;
-                }
+                    ViewPanel.Split(
+                        view, split.IsVertical ? Orientation.Vertical : Orientation.Horizontal, secondView, split.Ratio);
+                    RestoreNode(view, split.First);
+                    RestoreNode(secondView, split.Second);
+                    break;
+                case SavedNode.View savedView:
+                    foreach (var index in savedView.Tabs)
+                    {
+                        var tab = new LevelTab(documents[index]);
+                        view.TabStrip.InsertTab(view.Tabs.Count, tab);
+                        if (index == savedView.SelectedTab)
+                        {
+                            selectedTabs[view] = tab;
+                        }
+                    }
+
+                    break;
             }
         }
     }
 
-    private SavedView CreateSavedView(LevelView view, List<LevelDocument> documents) => new(
-        view.Tabs.Select(tab => documents.IndexOf(tab.Document)).ToList(),
-        documents.IndexOf(view.Document),
-        ReferenceEquals(view, ActiveView));
+    private SavedSession CreateSession()
+    {
+        var documents = Documents.ToList();
+        var tabs = documents
+            .Select(document => new OpenTab(document.SavedFile, document.SaveState, document.AutosaveFile))
+            .ToList();
+        var root = ViewPanel.Aggregate<SavedNode>(
+            item => CreateSavedView((LevelView)item),
+            (branch, first, second) => new SavedNode.Split(
+                branch.Orientation == Orientation.Vertical, branch.Ratio, first, second));
+        return new SavedSession(tabs, new SavedLayout(root, ViewPanel.Items.ToList().IndexOf(ActiveView)));
 
-    private void SyncOpenTabs()
+        SavedNode.View CreateSavedView(LevelView view) => new(
+            view.Tabs.Select(tab => documents.IndexOf(tab.Document)).ToList(),
+            documents.IndexOf(view.Document));
+    }
+
+    private void UpdateSession()
     {
         if (!_tabsRestored)
         {
             return;
         }
 
-        var documents = Documents.ToList();
-        Settings.OpenTabs = documents
-            .Select(document => new OpenTab(document.SavedFile, document.SaveState, document.AutosaveFile))
-            .ToList();
-        Settings.Layout = ViewPanel.Aggregate(
-            item => new SavedLayout(CreateSavedView((LevelView)item, documents), null),
-            (branch, first, second) => new SavedLayout(
-                null,
-                new SavedSplit(branch.Orientation == Orientation.Vertical, branch.Ratio, first, second)));
+        Settings.Session = CreateSession();
         Settings.SavedFile = ActiveDocument.SavedFile;
         Settings.SaveState = ActiveDocument.SaveState;
     }
@@ -697,7 +687,7 @@ public partial class MainView
         await _saveLock.WaitAsync();
         try
         {
-            SyncOpenTabs();
+            UpdateSession();
             await Settings.Save();
         }
         finally

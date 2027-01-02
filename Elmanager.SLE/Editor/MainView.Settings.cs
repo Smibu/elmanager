@@ -157,7 +157,7 @@ public partial class MainView
         }, () =>
         {
             Settings = new LevelEditorSettings();
-            SyncOpenTabs();
+            UpdateSession();
             ApplyToolbarIconSize();
             SyncRenderingSettingsToUi();
             return Settings;

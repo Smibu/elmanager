@@ -112,10 +112,8 @@ public partial class LevelEditorSettings
     public bool EnableStartPositionFeature { get; set; } = true;
     [JsonPropertyName("SaveState")]
     public LevSaveState SaveState { get; set; }
-    [JsonPropertyName("OpenTabs")]
-    public List<OpenTab> OpenTabs { get; set => field = value ?? []; } = [];
-    [JsonPropertyName("Layout")]
-    public SavedLayout? Layout { get; set; }
+    [JsonPropertyName("Session")]
+    public SavedSession? Session { get; set; }
     [JsonPropertyName("NonChromiumWarningShown")]
     public bool NonChromiumWarningShown { get; set; }
     [JsonPropertyName("Shortcuts")]
@@ -130,14 +128,17 @@ public partial class LevelEditorSettings
         var json = File.ReadAllText(path);
         try
         {
-            return JsonSerializer.Deserialize(json, SourceGenerationContext.GetLevelEditorSettingsTypeInfo()) ??
-                   new LevelEditorSettings();
+            return FromJson(json);
         }
         catch (Exception)
         {
             return new LevelEditorSettings();
         }
     }
+
+    public static LevelEditorSettings FromJson(string json) =>
+        JsonSerializer.Deserialize(json, SourceGenerationContext.GetLevelEditorSettingsTypeInfo()) ??
+        new LevelEditorSettings();
 
     public string ToJson() =>
         JsonSerializer.Serialize(this, SourceGenerationContext.GetLevelEditorSettingsTypeInfo());

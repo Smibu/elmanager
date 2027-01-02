@@ -1,29 +1,61 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace Elmanager.LevelEditor;
 
-public sealed record SavedLayout(SavedView? View, SavedSplit? Split)
+public sealed record SavedLayout(SavedNode Root, int ActiveView)
 {
     public SavedLayout? KeepTabs(Predicate<int> isAvailable)
     {
-        if (Split is { } split)
+        if (Root.KeepTabs(isAvailable) is not { } root)
         {
-            var first = split.First?.KeepTabs(isAvailable);
-            var second = split.Second?.KeepTabs(isAvailable);
-            return first is null || second is null
-                ? first ?? second
-                : new SavedLayout(null, split with { First = first, Second = second });
+            return null;
         }
 
-        var tabs = View?.Tabs?.Where(tab => isAvailable(tab)).Distinct().ToList();
-        return View is null || tabs is null or []
-            ? null
-            : new SavedLayout(View with { Tabs = tabs }, null);
+        var activeView = Root.Views.Take(ActiveView).Count(view => view.Tabs.Exists(isAvailable));
+        return new SavedLayout(root, Math.Min(activeView, root.Views.Count() - 1));
     }
 }
 
-public sealed record SavedView(List<int>? Tabs, int SelectedTab, bool IsActive);
+[JsonUnion(TypeClassifier = typeof(JsonUnionTypeStructuralClassifier))]
+public union SavedNode(SavedNode.View, SavedNode.Split)
+{
+    [JsonIgnore]
+    public IEnumerable<View> Views => this switch
+    {
+        View view => [view],
+        Split split => split.First.Views.Concat(split.Second.Views)
+    };
 
-public sealed record SavedSplit(bool IsVertical, double Ratio, SavedLayout? First, SavedLayout? Second);
+    public SavedNode? KeepTabs(Predicate<int> isAvailable) => this switch
+    {
+        View view => KeepTabs(view, isAvailable),
+        Split split => KeepTabs(split, isAvailable)
+    };
+
+    private static SavedNode? KeepTabs(View view, Predicate<int> isAvailable)
+    {
+        var tabs = view.Tabs.FindAll(isAvailable).Distinct().ToList();
+        if (tabs is [])
+        {
+            return null;
+        }
+
+        return new View(tabs, tabs.Contains(view.SelectedTab) ? view.SelectedTab : tabs[0]);
+    }
+
+    private static SavedNode? KeepTabs(Split split, Predicate<int> isAvailable)
+    {
+        var first = split.First.KeepTabs(isAvailable);
+        var second = split.Second.KeepTabs(isAvailable);
+        return first is { } keptFirst && second is { } keptSecond
+            ? split with { First = keptFirst, Second = keptSecond }
+            : first ?? second;
+    }
+
+    public sealed record View(List<int> Tabs, int SelectedTab);
+
+    public sealed record Split(bool IsVertical, double Ratio, SavedNode First, SavedNode Second);
+}

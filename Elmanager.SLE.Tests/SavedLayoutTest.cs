@@ -7,38 +7,48 @@ namespace Elmanager.SLE.Tests;
 [TestClass]
 public class SavedLayoutTest
 {
-    private static readonly SavedLayout Layout = Split(
-        View(0, 1),
-        Split(View(1), View(2, 2, 0)));
+    private static readonly SavedLayout Layout = new(Split(View(0, 1), Split(View(1), View(2, 2, 0))), 2);
 
     [TestMethod]
     public void KeepsOnlyAvailableTabs()
     {
-        var expected = Split(View(0), View(2, 0));
+        var expected = new SavedLayout(Split(View(0), View(2, 0)), 1);
 
         AssertSame(expected, Layout.KeepTabs(tab => tab != 1));
     }
 
     [TestMethod]
-    public void RemovesLayoutWithoutAvailableTabs()
+    public void SelectsFirstTabWhenSelectedTabIsUnavailable()
     {
-        Assert.IsNull(Layout.KeepTabs(_ => false));
-        Assert.IsNull(new SavedLayout(null, null).KeepTabs(_ => true));
+        var layout = new SavedLayout(View(0, 1, 2), 0);
+
+        AssertSame(new SavedLayout(View(1, 2), 0), layout.KeepTabs(tab => tab != 0));
     }
 
     [TestMethod]
-    public void SettingsRoundTripKeepsLayout()
-    {
-        var json = new LevelEditorSettings { Layout = Layout }.ToJson();
+    public void ActivatesExistingViewWhenActiveViewIsRemoved() =>
+        AssertSame(new SavedLayout(Split(View(1), View(1)), 1), Layout.KeepTabs(tab => tab == 1));
 
-        using var document = JsonDocument.Parse(json);
-        AssertSame(Layout, document.RootElement.GetProperty("Layout").Deserialize<SavedLayout>());
+    [TestMethod]
+    public void RemovesLayoutWithoutAvailableTabs() => Assert.IsNull(Layout.KeepTabs(_ => false));
+
+    [TestMethod]
+    public void SettingsRoundTripKeepsSession()
+    {
+        var session = new SavedSession([new OpenTab(null, LevSaveState.New, "a.lev")], Layout);
+        var json = new LevelEditorSettings { Session = session }.ToJson();
+
+        var loaded = LevelEditorSettings.FromJson(json).Session;
+
+        Assert.IsNotNull(loaded);
+        CollectionAssert.AreEqual(session.Tabs, loaded.Tabs);
+        AssertSame(Layout, loaded.Layout);
     }
 
-    private static SavedLayout View(params int[] tabs) => new(new SavedView([.. tabs], tabs[0], false), null);
+    private static SavedNode View(params int[] tabs) => new SavedNode.View([.. tabs], tabs[0]);
 
-    private static SavedLayout Split(SavedLayout first, SavedLayout second) =>
-        new(null, new SavedSplit(true, 0.3, first, second));
+    private static SavedNode Split(SavedNode first, SavedNode second) =>
+        new SavedNode.Split(true, 0.3, first, second);
 
     private static void AssertSame(SavedLayout expected, SavedLayout? actual) =>
         Assert.AreEqual(JsonSerializer.Serialize(expected), JsonSerializer.Serialize(actual));
