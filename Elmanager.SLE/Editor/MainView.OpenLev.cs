@@ -413,12 +413,7 @@ public partial class MainView
             foreach (var tab in _views.SelectMany(view => view.Tabs)
                          .Where(tab => ReferenceEquals(tab.Document, document)))
             {
-                tab.ParkedZoom = null;
-            }
-
-            foreach (var view in ActiveDocumentViews)
-            {
-                view.PendingZoomFill = true;
+                tab.PendingZoomFill = true;
             }
         }
 

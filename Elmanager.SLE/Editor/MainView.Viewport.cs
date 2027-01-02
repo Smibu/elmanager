@@ -287,9 +287,9 @@ public partial class MainView
                     view.PendingSettingsUpdate = false;
                 }
 
-                if (view.PendingZoomFill)
+                if (view.Tab.PendingZoomFill)
                 {
-                    view.PendingZoomFill = false;
+                    view.Tab.PendingZoomFill = false;
                     ZoomFill(view, size.Width / (double)size.Height);
                 }
 

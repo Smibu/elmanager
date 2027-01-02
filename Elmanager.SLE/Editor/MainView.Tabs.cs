@@ -295,6 +295,11 @@ public partial class MainView
 
     private async Task MoveTab(LevelView source, LevelTab tab, LevelView target, int index)
     {
+        if (!ReferenceEquals(source, target))
+        {
+            await StopPlaying();
+        }
+
         if (!source.Tabs.Contains(tab) || !_views.Contains(target))
         {
             return;
@@ -310,7 +315,7 @@ public partial class MainView
         var targetTab = FindTab(target, tab.Document);
         if (targetTab is null)
         {
-            targetTab = new LevelTab(tab.Document) { ParkedZoom = source.GetZoomOf(tab) };
+            targetTab = tab.Clone();
             target.TabStrip.InsertTab(index, targetTab);
         }
 
@@ -340,18 +345,19 @@ public partial class MainView
     }
 
     private Task SplitView(Orientation orientation) =>
-        OpenInNewView(ActiveView, ActiveTab, ActiveView, orientation == Orientation.Horizontal ? Dock.Right : Dock.Bottom);
+        OpenInNewView(ActiveTab, ActiveView, orientation == Orientation.Horizontal ? Dock.Right : Dock.Bottom);
 
-    private async Task OpenInNewView(LevelView source, LevelTab tab, LevelView target, Dock side)
+    private async Task OpenInNewView(LevelTab tab, LevelView target, Dock side)
     {
-        var view = CreateView(new LevelTab(tab.Document));
+        await StopPlaying();
+        if (!_views.Contains(target))
+        {
+            return;
+        }
+
+        var view = CreateView(tab.Clone());
         lock (_levelModificationLock)
         {
-            if (source.GetZoomOf(tab) is { } zoom)
-            {
-                view.CopyCamera(zoom);
-            }
-
             _views.Add(view);
         }
 
@@ -366,12 +372,13 @@ public partial class MainView
 
     private async Task MoveTabToNewView(LevelView source, LevelTab tab, LevelView target, Dock side)
     {
+        await StopPlaying();
         if (!source.Tabs.Contains(tab) || !_views.Contains(target))
         {
             return;
         }
 
-        await OpenInNewView(source, tab, target, side);
+        await OpenInNewView(tab, target, side);
         await RemoveTab(source, tab);
         await SaveSettings();
     }
@@ -475,7 +482,7 @@ public partial class MainView
         strip.TabPressed += async tab => await ShowTab(view, tab);
         strip.TabCloseRequested += async tab => await CloseTab(view, tab);
         strip.TabsCloseRequested += async (keptTab, tabs) => await CloseTabs(view, keptTab, tabs);
-        strip.TabSplitRequested += async (tab, side) => await OpenInNewView(view, tab, view, side);
+        strip.TabSplitRequested += async (tab, side) => await OpenInNewView(tab, view, side);
         strip.TabDragged += (tab, e) => ShowTabDropHighlight(FindTabDrop(view, tab, e));
         strip.TabDragEnded += () => ShowTabDropHighlight(null);
         strip.TabDropped += async (tab, e) => await DropTab(view, tab, e);
@@ -613,7 +620,6 @@ public partial class MainView
                 }
 
                 view.TabStrip.RemoveTab(FindTab(view, initialDocument)!);
-                view.PendingZoomFill = true;
             }
         }
 

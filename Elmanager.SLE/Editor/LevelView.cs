@@ -35,46 +35,25 @@ internal sealed class LevelView : Border
     public LevelTab Tab { get; private set; }
     public LevelDocument Document => Tab.Document;
     public bool HasVisual => _glVisual != null;
-    public ZoomController Zoom { get; private set; } = CreateZoom();
+    public ZoomController Zoom => Tab.Zoom;
     public ElmaRenderer? Renderer { get; set; }
     public Vector LastMouseCoords { get; set; }
     public bool HasFocus { get; set; }
     public ViewportDrag? Drag { get; set; }
     public LevVisualChange? PendingModification { get; set; }
     public bool PendingSettingsUpdate { get; set; }
-    public bool PendingZoomFill { get; set; } = true;
     public HashSet<int>? FadedObjects { get; set; }
     public HashSet<int>? PendingFadedObjects { get; set; }
 
     public void Show(LevelTab tab)
     {
-        if (!PendingZoomFill)
-        {
-            Tab.ParkedZoom = Zoom;
-        }
-
         Tab = tab;
-        Zoom = tab.ParkedZoom ?? CreateZoom();
-        PendingZoomFill = tab.ParkedZoom is null;
-        tab.ParkedZoom = null;
-
         PendingSettingsUpdate = true;
         PendingModification = null;
         FadedObjects = null;
         PendingFadedObjects = null;
         Drag = null;
         HasFocus = false;
-    }
-
-    public ZoomController? GetZoomOf(LevelTab tab) =>
-        !ReferenceEquals(tab, Tab) ? tab.ParkedZoom : PendingZoomFill ? null : Zoom;
-
-    public void CopyCamera(ZoomController source)
-    {
-        Zoom.CenterX = source.CenterX;
-        Zoom.CenterY = source.CenterY;
-        Zoom.ZoomLevel = source.ZoomLevel;
-        PendingZoomFill = false;
     }
 
     public void AddPendingModification(LevVisualChange mod)
@@ -138,6 +117,4 @@ internal sealed class LevelView : Border
             _glVisual.Size = new Avalonia.Vector(size.Width, size.Height);
         }
     }
-
-    private static ZoomController CreateZoom() => new(new ElmaCamera(), () => { });
 }

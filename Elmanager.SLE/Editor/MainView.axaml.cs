@@ -431,7 +431,7 @@ public partial class MainView : UserControl, ILevelEditor
         }
         else
         {
-            view.PendingZoomFill = true;
+            view.Tab.PendingZoomFill = true;
         }
     }
 
