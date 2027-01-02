@@ -6,7 +6,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -37,10 +36,6 @@ internal sealed partial class EditorPage : IDisposable
         _window.Styles.Add(new Style(selector => selector.Is<TextBlock>())
         {
             Setters = { new Setter(Visual.OpacityProperty, 0.0) }
-        });
-        _window.Styles.Add(new Style(selector => selector.Is<Button>())
-        {
-            Setters = { new Setter(Animatable.TransitionsProperty, null) }
         });
         _window.Show();
     }

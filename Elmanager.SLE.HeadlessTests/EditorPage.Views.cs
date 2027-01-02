@@ -26,7 +26,7 @@ internal sealed partial class EditorPage
     public const double RightStripX = 785;
     public const double StripY = 152;
 
-    private static readonly SKRectI ViewsArea = new(120, 139, 1440, 876);
+    private static readonly PixelRect ViewsArea = new(120, 139, 1320, 737);
     private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(20);
     private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(10);
 
@@ -152,19 +152,12 @@ internal sealed partial class EditorPage
         return bitmap;
     }
 
-    private static SKBitmap CopyArea(WriteableBitmap frame, SKRectI area)
+    private static SKBitmap CopyArea(Bitmap source, PixelRect area)
     {
-        using var buffer = frame.Lock();
-        var colorType = buffer.Format == PixelFormat.Bgra8888 ? SKColorType.Bgra8888 : SKColorType.Rgba8888;
-        var info = new SKImageInfo(buffer.Size.Width, buffer.Size.Height, colorType, SKAlphaType.Opaque);
-        using var image = SKImage.FromPixels(info, buffer.Address, buffer.RowBytes);
-        var result = new SKBitmap(new SKImageInfo(area.Width, area.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
-        if (!image.ReadPixels(result.Info, result.GetPixels(), result.RowBytes, area.Left, area.Top))
-        {
-            throw new InvalidOperationException("Could not read the captured window.");
-        }
-
-        return result;
+        var colorType = source.Format == PixelFormat.Bgra8888 ? SKColorType.Bgra8888 : SKColorType.Rgba8888;
+        using var copy = new SKBitmap(new SKImageInfo(area.Width, area.Height, colorType, SKAlphaType.Opaque));
+        source.CopyPixels(area, copy.GetPixels(), copy.ByteCount, copy.RowBytes);
+        return copy.Copy(SKColorType.Rgba8888);
     }
 
     private void Settle()
@@ -205,8 +198,8 @@ internal sealed partial class EditorPage
             }
 
             RunJobs();
-            using var frame = _window.CaptureRenderedFrame() ??
-                throw new InvalidOperationException("The window was not rendered.");
+            using var frame = new RenderTargetBitmap(PixelSize.FromSize(_window.ClientSize, 1));
+            frame.Render(_window);
             return CopyArea(frame, ViewsArea);
         }
         finally
