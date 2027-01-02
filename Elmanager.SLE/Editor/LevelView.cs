@@ -10,6 +10,7 @@ using Elmanager.LevelEditor;
 using Elmanager.Rendering;
 using Elmanager.Rendering.Camera;
 using Elmanager.SLE.Platform.OpenGL;
+using Elmanager.SLE.UI;
 using Vector = Elmanager.Geometry.Vector;
 
 namespace Elmanager.SLE.Editor;
@@ -17,22 +18,23 @@ namespace Elmanager.SLE.Editor;
 internal sealed class LevelView : Border
 {
     private readonly Func<LevelView, PixelSize, float, bool> _render;
+    private readonly SelectableList<LevelTab> _tabs;
     private CompositionCustomVisual? _glVisual;
 
-    public LevelView(LevelTab tab, Func<LevelView, PixelSize, float, bool> render)
+    public LevelView(SelectableList<LevelTab> tabs, Func<LevelView, PixelSize, float, bool> render)
     {
-        Tab = tab;
+        _tabs = tabs;
         _render = render;
-        TabStrip.InsertTab(0, tab);
+        TabStrip = new LevelTabStrip(tabs) { IsVisible = false };
         DockPanel.SetDock(TabStrip, Dock.Top);
         Child = new DockPanel { Children = { TabStrip, Surface } };
         Surface.SizeChanged += (_, _) => UpdateVisualSize();
     }
 
     public Border Surface { get; } = new() { Background = Brushes.Transparent, Focusable = true };
-    public LevelTabStrip TabStrip { get; } = new() { IsVisible = false };
-    public ReadOnlyObservableCollection<LevelTab> Tabs => TabStrip.Tabs;
-    public LevelTab Tab { get; private set; }
+    public LevelTabStrip TabStrip { get; }
+    public ReadOnlyObservableCollection<LevelTab> Tabs => _tabs.Items;
+    public LevelTab Tab => _tabs.Selected;
     public LevelDocument Document => Tab.Document;
     public bool HasVisual => _glVisual != null;
     public ZoomController Zoom => Tab.Zoom;
@@ -47,7 +49,28 @@ internal sealed class LevelView : Border
 
     public void Show(LevelTab tab)
     {
-        Tab = tab;
+        _tabs.Select(tab);
+        ResetRenderState();
+    }
+
+    public void InsertTab(int index, LevelTab tab) => _tabs.Insert(index, tab);
+
+    public void MoveTab(LevelTab tab, int index) => _tabs.Move(tab, index);
+
+    public void RemoveTab(LevelTab tab)
+    {
+        var wasSelected = ReferenceEquals(tab, Tab);
+        _tabs.Remove(tab);
+        if (wasSelected)
+        {
+            ResetRenderState();
+        }
+    }
+
+    public LevelTab GetReplacement(LevelTab tab) => _tabs.GetReplacement(tab);
+
+    private void ResetRenderState()
+    {
         PendingSettingsUpdate = true;
         PendingModification = null;
         FadedObjects = null;

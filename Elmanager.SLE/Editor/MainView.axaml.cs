@@ -71,7 +71,8 @@ public partial class MainView : UserControl, ILevelEditor
         _playController.PlayingPaused += OnPlayingPaused;
         var document = CreateDocument(
             CreateNewEditorLevel(Level.FromDimensions(50, 50)), LevSaveState.New, DefaultAutosaveFile);
-        ActiveView = CreateView(new LevelTab(document));
+        var tab = new LevelTab(document);
+        ActiveView = CreateView([tab], tab);
         _views.Add(ActiveView);
         ViewPanel.SetRoot(ActiveView);
         ViewPanel.SplitterMoved += async () => await SaveSettings();

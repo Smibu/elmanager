@@ -54,8 +54,7 @@
     <ScrollViewer HorizontalScrollBarVisibility="Auto"
                   VerticalScrollBarVisibility="Disabled">
       <TabStrip x:Name="TabList"
-                ItemContainerTheme="{StaticResource LevelTabTheme}"
-                SelectionChanged="OnSelectionChanged">
+                ItemContainerTheme="{StaticResource LevelTabTheme}">
         <TabStrip.ItemsPanel>
           <ItemsPanelTemplate>
             <StackPanel Orientation="Horizontal" />

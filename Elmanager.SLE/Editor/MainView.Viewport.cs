@@ -7,6 +7,7 @@ using Elmanager.LevelEditor;
 using Elmanager.LevelEditor.Input;
 using Elmanager.Rendering;
 using Elmanager.SLE.Platform;
+using Elmanager.SLE.UI;
 
 namespace Elmanager.SLE.Editor;
 
@@ -22,9 +23,9 @@ public partial class MainView
         RedrawScene();
     }
 
-    private LevelView CreateView(LevelTab tab)
+    private LevelView CreateView(IReadOnlyList<LevelTab> tabs, LevelTab selected)
     {
-        var view = new LevelView(tab, DoRenderScene);
+        var view = new LevelView(new SelectableList<LevelTab>(tabs, selected), DoRenderScene);
         var surface = view.Surface;
         surface.PointerMoved += (_, e) => OnViewportPointerMoved(view, e);
         surface.PointerPressed += (_, e) => OnViewportPointerPressed(view, e);

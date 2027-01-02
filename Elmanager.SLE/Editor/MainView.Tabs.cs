@@ -72,7 +72,7 @@ public partial class MainView
         }
 
         var tab = new LevelTab(document);
-        view.TabStrip.InsertTab(view.Tabs.IndexOf(view.Tab) + 1, tab);
+        view.InsertTab(view.Tabs.IndexOf(view.Tab) + 1, tab);
         UpdateTabStrips();
         return tab;
     }
@@ -268,11 +268,14 @@ public partial class MainView
                 return;
             }
 
-            var index = view.Tabs.IndexOf(tab);
-            await ShowReplacementTab(view, view.Tabs[index + 1 < view.Tabs.Count ? index + 1 : index - 1]);
+            await ShowReplacementTab(view, view.GetReplacement(tab));
         }
 
-        view.TabStrip.RemoveTab(tab);
+        lock (_levelModificationLock)
+        {
+            view.RemoveTab(tab);
+        }
+
         UpdateTabStrips();
     }
 
@@ -307,7 +310,7 @@ public partial class MainView
 
         if (ReferenceEquals(source, target))
         {
-            source.TabStrip.MoveTab(tab, index);
+            source.MoveTab(tab, index);
             await SaveSettings();
             return;
         }
@@ -316,7 +319,7 @@ public partial class MainView
         if (targetTab is null)
         {
             targetTab = tab.Clone();
-            target.TabStrip.InsertTab(index, targetTab);
+            target.InsertTab(index, targetTab);
         }
 
         await SwitchTo(target, targetTab);
@@ -355,7 +358,8 @@ public partial class MainView
             return;
         }
 
-        var view = CreateView(tab.Clone());
+        var newTab = tab.Clone();
+        var view = CreateView([newTab], newTab);
         lock (_levelModificationLock)
         {
             _views.Add(view);
@@ -466,7 +470,6 @@ public partial class MainView
         foreach (var view in _views)
         {
             view.TabStrip.IsVisible = showTabs;
-            view.TabStrip.SelectedTab = view.Tab;
             foreach (var tab in view.Tabs)
             {
                 tab.IsActive = ReferenceEquals(tab, view.Tab) && ReferenceEquals(tab.Document, ActiveDocument);
@@ -604,58 +607,53 @@ public partial class MainView
 
     private async Task RestoreLayout(SavedLayout layout, Dictionary<int, LevelDocument> documents)
     {
-        var initialDocument = ActiveDocument;
-        var selectedTabs = new Dictionary<LevelView, LevelTab>();
-        RestoreNode(ActiveView, layout.Root);
-
-        var viewToActivate = (LevelView)ViewPanel.Items[layout.ActiveView];
-        await SwitchTo(viewToActivate, selectedTabs[viewToActivate]);
-        lock (_levelModificationLock)
+        await _switchLock.WaitAsync();
+        try
         {
-            foreach (var (view, tab) in selectedTabs)
+            await StopPlaying();
+            await _playController.NotifyLevelChanged();
+            LeaveCurrentTool();
+            lock (_levelModificationLock)
             {
-                if (!ReferenceEquals(view.Tab, tab))
-                {
-                    view.Show(tab);
-                }
-
-                view.TabStrip.RemoveTab(FindTab(view, initialDocument)!);
+                _views.Clear();
+                var firstView = CreateFirstView(layout.Root);
+                ViewPanel.SetRoot(firstView);
+                RestoreNode(firstView, layout.Root);
+                ActiveView = (LevelView)ViewPanel.Items[layout.ActiveView];
             }
+
+            _currentTool.Activate();
+            UpdateViews();
+        }
+        finally
+        {
+            _switchLock.Release();
         }
 
-        UpdateViews();
-        await PreloadCurrentLgr();
+        await RefreshLevelUi();
         return;
 
         void RestoreNode(LevelView view, SavedNode node)
         {
-            switch (node)
+            if (node is not SavedNode.Split split)
             {
-                case SavedNode.Split split:
-                    var secondView = CreateView(new LevelTab(initialDocument));
-                    lock (_levelModificationLock)
-                    {
-                        _views.Add(secondView);
-                    }
-
-                    ViewPanel.Split(
-                        view, split.IsVertical ? Orientation.Vertical : Orientation.Horizontal, secondView, split.Ratio);
-                    RestoreNode(view, split.First);
-                    RestoreNode(secondView, split.Second);
-                    break;
-                case SavedNode.View savedView:
-                    foreach (var index in savedView.Tabs)
-                    {
-                        var tab = new LevelTab(documents[index]);
-                        view.TabStrip.InsertTab(view.Tabs.Count, tab);
-                        if (index == savedView.SelectedTab)
-                        {
-                            selectedTabs[view] = tab;
-                        }
-                    }
-
-                    break;
+                return;
             }
+
+            var secondView = CreateFirstView(split.Second);
+            ViewPanel.Split(
+                view, split.IsVertical ? Orientation.Vertical : Orientation.Horizontal, secondView, split.Ratio);
+            RestoreNode(view, split.First);
+            RestoreNode(secondView, split.Second);
+        }
+
+        LevelView CreateFirstView(SavedNode node)
+        {
+            var savedView = node.Views.First();
+            var tabs = savedView.Tabs.Select(index => new LevelTab(documents[index])).ToList();
+            var view = CreateView(tabs, tabs[savedView.Tabs.IndexOf(savedView.SelectedTab)]);
+            _views.Add(view);
+            return view;
         }
     }
 
