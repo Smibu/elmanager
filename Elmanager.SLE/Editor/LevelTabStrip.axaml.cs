@@ -14,6 +14,7 @@ namespace Elmanager.SLE.Editor;
 internal partial class LevelTabStrip : UserControl
 {
     private const double DragThreshold = 8;
+    private const double DropMarkerWidth = 2;
 
     private readonly SelectableList<LevelTab> _tabs;
     private TabDrag? _drag;
@@ -44,9 +45,28 @@ internal partial class LevelTabStrip : UserControl
     public event Action? TabDragEnded;
 
     public int GetDropIndex(LevelTab droppedTab, PointerEventArgs e) =>
-        TabList.GetRealizedContainers().Count(container =>
-            !ReferenceEquals(container.DataContext, droppedTab) &&
+        GetOtherContainers(droppedTab).Count(container =>
             e.GetPosition(container).X > container.Bounds.Width / 2);
+
+    public Rect GetDropMarker(LevelTab droppedTab, int index)
+    {
+        var others = GetOtherContainers(droppedTab);
+        var edge = index < others.Count
+            ? others[index].TranslatePoint(default, this)
+            : others.LastOrDefault() is { } last
+                ? last.TranslatePoint(new Point(last.Bounds.Width, 0), this)
+                : null;
+        var x = (edge?.X ?? 0) - (DropMarkerWidth / 2);
+        return new Rect(
+            Math.Clamp(x, 0, Math.Max(0, Bounds.Width - DropMarkerWidth)), 0, DropMarkerWidth, Bounds.Height);
+    }
+
+    private List<Control> GetOtherContainers(LevelTab droppedTab) =>
+        _tabs.Items
+            .Where(tab => !ReferenceEquals(tab, droppedTab))
+            .Select(TabList.ContainerFromItem)
+            .OfType<Control>()
+            .ToList();
 
     private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {

@@ -490,8 +490,7 @@
                     IsVisible="False"
                     IsHitTestVisible="False"
                     Background="#500078D4"
-                    BorderBrush="#0078D4"
-                    BorderThickness="2" />
+                    BorderBrush="#0078D4" />
 
             <Grid x:Name="DropOverlay"
                   HorizontalAlignment="Left"

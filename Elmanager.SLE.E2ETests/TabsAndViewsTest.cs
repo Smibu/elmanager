@@ -188,7 +188,12 @@ public class TabsAndViewsTest : SleTest
         await MovePointerAway();
         await ExpectPageScreenshot("tabs-moved");
 
-        await DragStripTab(RightStripX + 90, RightStripX + 5, StripY);
+        await StartStripDrag(RightStripX + 90, LeftStripX + 300, StripY);
+        await ExpectPageScreenshot("tab-drop-marker-last");
+        await Page.Mouse.MoveAsync(RightStripX + 5, StripY);
+        await Page.WaitForTimeoutAsync(300);
+        await ExpectPageScreenshot("tab-drop-marker-first");
+        await Drop();
         await MovePointerAway();
         await ExpectPageScreenshot("tabs-reordered");
 
@@ -259,6 +264,23 @@ public class TabsAndViewsTest : SleTest
         await MovePointerAway();
         await Page.WaitForTimeoutAsync(500);
         await ExpectPageScreenshot("tabs-saved-file-restored");
+    }
+
+    [TestMethod]
+    public async Task DropMarkerIsHiddenWhenTabIsNotInserted()
+    {
+        await Page.OpenAndWaitForFirstRender();
+        await PressAndWait("ControlOrMeta+E");
+        await PressAndWait("ControlOrMeta+T");
+        await StartStripDrag(RightStripX + 90, RightStripX + 300, StripY);
+        await ExpectPageScreenshot("tab-drop-same-position");
+        await Drop();
+
+        await StartStripDrag(RightStripX + 20, LeftStripX + 300, StripY);
+        await ExpectPageScreenshot("tab-drop-existing");
+        await Drop();
+        await MovePointerAway();
+        await ExpectPageScreenshot("tab-dropped-existing");
     }
 
     [TestMethod]

@@ -506,13 +506,25 @@ public partial class MainView
             return null;
         }
 
+        var isSource = ReferenceEquals(target, source);
         var strip = target.TabStrip;
         if (new Rect(strip.Bounds.Size).Contains(e.GetPosition(strip)))
         {
-            return new TabDrop.InView(target, strip.GetDropIndex(tab, e), GetBoundsInPanel(strip));
+            var index = strip.GetDropIndex(tab, e);
+            if (isSource && index == source.Tabs.IndexOf(tab))
+            {
+                return null;
+            }
+
+            if (!isSource && FindTab(target, tab.Document) is not null)
+            {
+                return new TabDrop.InView(target, index, null);
+            }
+
+            var stripPosition = strip.TranslatePoint(default, ViewPanel) ?? default;
+            return new TabDrop.InView(target, index, strip.GetDropMarker(tab, index).Translate(stripPosition));
         }
 
-        var isSource = ReferenceEquals(target, source);
         if (FindEdge(e.GetPosition(target.Surface), target.Surface.Bounds.Size) is { } side)
         {
             if (isSource && source.Tabs.Count == 1)
@@ -550,9 +562,6 @@ public partial class MainView
         _ => bounds.WithHeight(bounds.Height / 2).Translate(new Vector(0, bounds.Height / 2))
     };
 
-    private Rect GetBoundsInPanel(Control control) =>
-        new(control.TranslatePoint(default, ViewPanel) ?? default, control.Bounds.Size);
-
     private void ShowTabDropHighlight(TabDrop? drop)
     {
         Rect? highlight = drop switch
@@ -567,6 +576,7 @@ public partial class MainView
             TabDropHighlight.Margin = new Thickness(bounds.X, bounds.Y, 0, 0);
             TabDropHighlight.Width = bounds.Width;
             TabDropHighlight.Height = bounds.Height;
+            TabDropHighlight.BorderThickness = new Thickness(Math.Min(2, bounds.Width / 2));
         }
     }
 
@@ -714,7 +724,7 @@ public partial class MainView
 
     private union TabDrop(TabDrop.InView, TabDrop.InNewView)
     {
-        public record InView(LevelView Target, int Index, Rect Highlight);
+        public record InView(LevelView Target, int Index, Rect? Highlight);
 
         public record InNewView(LevelView Target, Dock Side, Rect Highlight);
     }
