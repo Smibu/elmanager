@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -36,6 +37,10 @@ internal sealed partial class EditorPage : IDisposable
         _window.Styles.Add(new Style(selector => selector.Is<TextBlock>())
         {
             Setters = { new Setter(Visual.OpacityProperty, 0.0) }
+        });
+        _window.Styles.Add(new Style(selector => selector.Is<Button>())
+        {
+            Setters = { new Setter(Animatable.TransitionsProperty, null) }
         });
         _window.Show();
     }
@@ -83,7 +88,7 @@ internal sealed partial class EditorPage : IDisposable
                 throw new TimeoutException("The editor did not finish loading.");
             }
 
-            page.Render();
+            page.UpdateRenderState();
             Thread.Sleep(1);
         }
 
@@ -201,7 +206,18 @@ internal sealed partial class EditorPage : IDisposable
         RunJobs();
     }
 
-    private void Render(LevelView view)
+    private void UpdateRenderState()
+    {
+        RunJobs();
+        foreach (var view in _view.Views)
+        {
+            Render(view, false);
+        }
+
+        RunJobs();
+    }
+
+    private void Render(LevelView view, bool drawPixels = true)
     {
         if (!_targets.TryGetValue(view, out var target))
         {
@@ -211,6 +227,11 @@ internal sealed partial class EditorPage : IDisposable
 
         var size = PixelSize.FromSize(view.Surface.Bounds.Size, 1);
         target.Bind(size);
+        if (!drawPixels)
+        {
+            target.LimitToOnePixel();
+        }
+
         _view.DoRenderScene(view, size, 1);
     }
 

@@ -41,6 +41,12 @@ internal sealed class OffscreenTarget : IDisposable
         _gl.BindSampler(0, 0);
     }
 
+    public void LimitToOnePixel()
+    {
+        _gl.Enable(GLEnum.ScissorTest);
+        _gl.Scissor(0, 0, 1, 1);
+    }
+
     public unsafe SKBitmap Read()
     {
         _gl.BindFramebuffer(GLEnum.Framebuffer, _framebuffer);

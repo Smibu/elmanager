@@ -187,12 +187,7 @@ internal sealed partial class EditorPage
             Thread.Sleep(1);
         }
 
-        foreach (var view in _view.Views.Where(view => view.Renderer is null || view.PendingSettingsUpdate))
-        {
-            Render(view);
-        }
-
-        RunJobs();
+        UpdateRenderState();
     }
 
     private SKBitmap CaptureViews()

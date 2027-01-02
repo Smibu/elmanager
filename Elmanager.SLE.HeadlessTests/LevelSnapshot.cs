@@ -47,6 +47,11 @@ internal static class LevelSnapshot
     {
         var expectedPixels = expected.Pixels;
         var actualPixels = actual.Pixels;
+        if (expectedPixels.AsSpan().SequenceEqual(actualPixels))
+        {
+            return 0;
+        }
+
         var diffPixels = new SKColor[expectedPixels.Length];
         var count = 0;
         for (var i = 0; i < expectedPixels.Length; i++)
