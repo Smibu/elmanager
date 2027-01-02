@@ -151,4 +151,5 @@ public class PictureTool : ToolBase, IEditorTool
     }
 
     public override bool Busy => true;
+    public bool HasUnfinishedWork => false;
 }

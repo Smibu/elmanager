@@ -94,6 +94,28 @@ public class PictureToolTest : SleTest
         await ExpectLevelViewportScreenshotAsync("views-lgr-single");
     }
 
+    [TestMethod]
+    public async Task ShowsPictureWhenHoveringInactiveView()
+    {
+        await OpenWithLgr();
+        await ClickBrowserViewport(0, 0, 485, 91);
+        await MovePointerAway();
+        await Page.Keyboard.PressAsync("ControlOrMeta+E");
+        await Page.WaitForTimeoutAsync(500);
+        await Page.Keyboard.PressAsync("ControlOrMeta+T");
+        await Page.WaitForTimeoutAsync(1000);
+
+        await ClickPictureTool();
+        await ClickLevelViewport(0.75, 0.3);
+        await Page.WaitForPictureDialog();
+        await ClickBrowserViewport(0.5, 0.5, 75, 130);
+        await MoveLevelViewportPointer(0.7, 0.3);
+        await MoveLevelViewportPointer(0.25, 0.3);
+        await Page.WaitForTimeoutAsync(300);
+
+        await Page.ExpectScreenshotAsync("views-picture-hovered");
+    }
+
     private async Task OpenWithLgr()
     {
         var lgrPath = await GetLgrPath();

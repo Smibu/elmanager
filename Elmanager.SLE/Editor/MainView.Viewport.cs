@@ -153,7 +153,7 @@ public partial class MainView
     }
 
     private bool CanHover(LevelView view) =>
-        !IsPlaying && (!_currentTool.Busy || ReferenceEquals(view.Document, ActiveDocument));
+        !IsPlaying && (!_currentTool.HasUnfinishedWork || ReferenceEquals(view.Document, ActiveDocument));
 
     private void SetHoveredView(LevelView? view)
     {
