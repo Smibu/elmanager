@@ -114,6 +114,7 @@ public partial class MainView
 
     private void ExecuteCommand(EditorCommand command)
     {
+        SetHoveredView(null);
         var e = new RoutedEventArgs();
         switch (command)
         {

@@ -74,19 +74,62 @@ public class TabsAndViewsTest : SleTest
     }
 
     [TestMethod]
-    public async Task ClickingInactiveViewOnlyActivatesIt()
+    public async Task ClickingInactiveViewUsesTool()
     {
         await Page.OpenAndWaitForFirstRender();
         await PressAndWait("ControlOrMeta+E");
         await PressAndWait("ControlOrMeta+T");
         await ClickEllipseTool();
         await ClickLevelViewport(0.25, 0.5);
-        await Page.WaitForTimeoutAsync(300);
-        await ClickLevelViewport(0.25, 0.5);
         await ClickLevelViewport(0.30, 0.6);
         await MovePointerAway();
 
         await ExpectPageScreenshot("views-activated-by-click");
+    }
+
+    [TestMethod]
+    public async Task HoveringInactiveViewShowsToolWithoutActivatingIt()
+    {
+        await Page.OpenAndWaitForFirstRender();
+        await DrawTriangle(0.35);
+        await PressAndWait("ControlOrMeta+E");
+        await PressAndWait("ControlOrMeta+T");
+        await ClickObjectTool();
+        await MoveLevelViewportPointer(0.7, 0.3);
+        await MoveLevelViewportPointer(0.25, 0.3);
+        await Page.WaitForTimeoutAsync(300);
+        await ExpectPageScreenshot("views-hovered");
+
+        await MovePointerAway();
+        await Page.WaitForTimeoutAsync(300);
+        await ExpectPageScreenshot("views-hover-ended");
+
+        await MoveLevelViewportPointer(0.25, 0.3);
+        await PressAndWait("ControlOrMeta+A");
+        await MovePointerAway();
+        await ExpectPageScreenshot("views-hover-command");
+
+        await MoveLevelViewportPointer(0.25, 0.3);
+        await PressAndWait("Space");
+        await ExpectPageScreenshot("views-hover-tool-key");
+    }
+
+    [TestMethod]
+    public async Task DrawingContinuesInOtherViewOfSameLevel()
+    {
+        await Page.OpenAndWaitForFirstRender();
+        await PressAndWait("ControlOrMeta+E");
+        await ClickVertexTool();
+        await ClickLevelViewport(0.75, 0.3);
+        await ClickLevelViewport(0.85, 0.3);
+        await MoveLevelViewportPointer(0.3, 0.6);
+        await Page.WaitForTimeoutAsync(300);
+        await ExpectPageScreenshot("views-drawing-hovered");
+
+        await ClickLevelViewport(0.3, 0.6);
+        await RightClickLevelViewport(0.3, 0.6);
+        await MovePointerAway();
+        await ExpectPageScreenshot("views-drawing-finished");
     }
 
     [TestMethod]

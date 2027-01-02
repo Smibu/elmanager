@@ -58,6 +58,7 @@ public class VertexTool : ToolBase, IEditorTool
     public LevVisualChange InActivate()
     {
         FinishVertexCreation();
+        _state = new Idle(null);
         return LevVisualChange.Nothing;
     }
 
@@ -161,6 +162,11 @@ public class VertexTool : ToolBase, IEditorTool
     public LevVisualChange MouseOutOfEditor()
     {
         ResetHighlight();
+        if (_state is Idle)
+        {
+            _state = new Idle(null);
+        }
+
         return LevVisualChange.Nothing;
     }
 

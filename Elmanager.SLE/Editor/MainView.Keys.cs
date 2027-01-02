@@ -118,6 +118,7 @@ public partial class MainView
 
             if (_shortcuts.FindToolAction(_currentTool.GetType(), e.Key, e.KeyModifiers) is { } action)
             {
+                ActivateHoveredView();
                 SetPendingModification(_currentTool.PerformAction(action));
                 UpdateToolHelp();
             }

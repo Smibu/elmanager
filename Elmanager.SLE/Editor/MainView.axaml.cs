@@ -119,10 +119,10 @@ public partial class MainView : UserControl, ILevelEditor
 
     private TopLevel Top => TopLevel.GetTopLevel(this)!;
 
-    Level ILevelEditor.Lev => Controller.Lev;
-    public ElmaRenderer Renderer => ActiveView.Renderer!;
-    ZoomController ILevelEditor.ZoomCtrl => Zoom;
-    SceneSettings ILevelEditor.SceneSettings => ActiveDocument.SceneSettings;
+    Level ILevelEditor.Lev => PointedView.Document.Controller.Lev;
+    public ElmaRenderer Renderer => PointedView.Renderer!;
+    ZoomController ILevelEditor.ZoomCtrl => PointedView.Zoom;
+    SceneSettings ILevelEditor.SceneSettings => PointedView.Document.SceneSettings;
     IEditorCursorManager ILevelEditor.CursorManager => _cursorManager;
     PlayController ILevelEditor.PlayController => _playController;
     IPictureDialogService ILevelEditor.PictureDialogService => new AvaloniaPictureDialogService(Renderer);
@@ -246,15 +246,15 @@ public partial class MainView : UserControl, ILevelEditor
 
     private void UpdateRendererBuffers(LevelView view, LevVisualChange mod)
     {
-        var transientElements = ReferenceEquals(view.Document, ActiveDocument)
-            ? _currentTool.GetTransientElements(ActiveView.HasFocus)
+        var transientElements = ReferenceEquals(view.Document, PointedView.Document)
+            ? _currentTool.GetTransientElements(PointedView.HasFocus)
             : TransientElements.Empty;
         view.Renderer?.UpdateBuffers(new LevEditState(view.Document.Controller.Lev, transientElements), mod);
     }
 
     private void SetPendingModification(LevVisualChange mod)
     {
-        foreach (var view in ActiveDocumentViews)
+        foreach (var view in EditedViews)
         {
             view.AddPendingModification(mod);
         }

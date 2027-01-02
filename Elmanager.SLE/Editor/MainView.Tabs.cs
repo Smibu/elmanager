@@ -26,7 +26,10 @@ public partial class MainView
     private readonly List<LevelView> _views = [];
     private bool _tabsRestored;
 
+    private LevelView? _hoveredView;
+
     private LevelView ActiveView { get; set; }
+    private LevelView PointedView => _hoveredView ?? ActiveView;
     private LevelTab ActiveTab => ActiveView.Tab;
     private LevelDocument ActiveDocument => ActiveView.Document;
     private LevelEditorController<SleEditorLev> Controller => ActiveDocument.Controller;
@@ -34,6 +37,10 @@ public partial class MainView
 
     private IEnumerable<LevelView> ActiveDocumentViews =>
         _views.Where(view => ReferenceEquals(view.Document, ActiveDocument));
+
+    private IEnumerable<LevelView> EditedViews =>
+        _views.Where(view => ReferenceEquals(view.Document, ActiveDocument) ||
+                             ReferenceEquals(view.Document, PointedView.Document));
 
     private IEnumerable<LevelDocument> Documents =>
         ViewPanel.Items.Cast<LevelView>().SelectMany(view => view.Tabs).Select(tab => tab.Document).Distinct();
@@ -132,6 +139,7 @@ public partial class MainView
             }
 
             await StopPlaying();
+            SetHoveredView(null);
             documentChanged = !ReferenceEquals(tab.Document, ActiveDocument);
             if (documentChanged)
             {
@@ -179,6 +187,7 @@ public partial class MainView
 
     private void LeaveCurrentTool()
     {
+        SetHoveredView(null);
         if (_currentTool.Busy)
         {
             _currentTool.MouseUp();
@@ -275,6 +284,7 @@ public partial class MainView
             return;
         }
 
+        SetHoveredView(null);
         lock (_levelModificationLock)
         {
             view.Show(replacement);
@@ -400,6 +410,7 @@ public partial class MainView
             return;
         }
 
+        SetHoveredView(null);
         lock (_levelModificationLock)
         {
             _views.Remove(view);

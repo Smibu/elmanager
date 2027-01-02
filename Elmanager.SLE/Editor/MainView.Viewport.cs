@@ -46,8 +46,7 @@ public partial class MainView
             return;
         }
 
-        var wasActive = ReferenceEquals(view, ActiveView);
-        if (!wasActive)
+        if (!ReferenceEquals(view, ActiveView))
         {
             _ = SwitchTo(view, view.Tab);
             if (!ReferenceEquals(view, ActiveView))
@@ -70,12 +69,6 @@ public partial class MainView
             view.Drag = _keyboardState.IsKeyDown(ModifierKey.LeftCtrl)
                 ? new ViewportDrag.DraggingGrid(p, view.Document.SceneSettings.GridOffset)
                 : new ViewportDrag.PanningScreen(p);
-            return;
-        }
-
-        if (!wasActive)
-        {
-            RedrawScene();
             return;
         }
 
@@ -102,11 +95,12 @@ public partial class MainView
         MouseXLabel.Text = $"X: {p.X:F3}";
         MouseYLabel.Text = $"Y: {p.Y:F3}";
 
-        if (!ReferenceEquals(view, ActiveView))
+        if (!ReferenceEquals(view, ActiveView) && !CanHover(view))
         {
             return;
         }
 
+        SetHoveredView(ReferenceEquals(view, ActiveView) ? null : view);
         view.HasFocus = true;
         if (view.Drag is { } drag)
         {
@@ -138,9 +132,15 @@ public partial class MainView
 
     private void OnViewportPointerExited(LevelView view, PointerEventArgs e)
     {
-        if (!ReferenceEquals(view, ActiveView) ||
+        if (!ReferenceEquals(view, PointedView) ||
             new Rect(view.Surface.Bounds.Size).Contains(e.GetPosition(view.Surface)))
         {
+            return;
+        }
+
+        if (ReferenceEquals(view, _hoveredView))
+        {
+            SetHoveredView(null);
             return;
         }
 
@@ -150,6 +150,61 @@ public partial class MainView
         SetPendingModification(mod);
         UpdateToolHelp();
         RedrawScene();
+    }
+
+    private bool CanHover(LevelView view) =>
+        !IsPlaying && (!_currentTool.Busy || ReferenceEquals(view.Document, ActiveDocument));
+
+    private void SetHoveredView(LevelView? view)
+    {
+        if (ReferenceEquals(view, _hoveredView))
+        {
+            return;
+        }
+
+        lock (_levelModificationLock)
+        {
+            var documentChanges = !ReferenceEquals((view ?? ActiveView).Document, PointedView.Document);
+            PointedView.HasFocus = false;
+            SetPendingModification(_currentTool.MouseOutOfEditor());
+            if (documentChanges)
+            {
+                SetPendingModification(_currentTool.InActivate());
+                _currentHighlight = null;
+                HighlightLabel.Text = "";
+            }
+
+            RedrawScene();
+            _hoveredView = view;
+            if (documentChanges)
+            {
+                _currentTool.Activate();
+                if (view is null)
+                {
+                    _currentTool.MouseMove(ActiveView.LastMouseCoords);
+                    SetPendingModification(_currentTool.MouseOutOfEditor());
+                }
+            }
+        }
+
+        _cursorManager.ChangeToDefaultCursorIfHand();
+        UpdateToolHelp();
+        RedrawScene();
+    }
+
+    private void ActivateHoveredView()
+    {
+        if (_hoveredView is not { } view)
+        {
+            return;
+        }
+
+        _ = SwitchTo(view, view.Tab);
+        lock (_levelModificationLock)
+        {
+            view.HasFocus = true;
+            SetPendingModification(_currentTool.MouseMove(view.LastMouseCoords));
+        }
     }
 
     private void OnViewportPointerWheelChanged(LevelView view, PointerWheelEventArgs e)
@@ -191,7 +246,7 @@ public partial class MainView
 
     private void RedrawScene()
     {
-        foreach (var view in ActiveDocumentViews)
+        foreach (var view in EditedViews)
         {
             view.Redraw();
         }
@@ -290,13 +345,13 @@ public partial class MainView
     private void DrawEditorScene(LevelView view, int width, int height)
     {
         var renderer = view.Renderer!;
-        var showsActiveDocument = ReferenceEquals(view.Document, ActiveDocument);
+        var showsPointedDocument = ReferenceEquals(view.Document, PointedView.Document);
         var isActive = ReferenceEquals(view, ActiveView);
         renderer.SetLineWidth(Settings.RenderingSettings.LineWidth);
         renderer.ResetViewport(width, height);
         view.Document.Controller.DrawEditorScene(renderer, view.Zoom.Cam, view.Document.SceneSettings, Settings,
-            isActive ? _playController : null, isActive ? _currentTool : null,
-            showsActiveDocument ? _currentHighlight : null,
-            width, height, () => showsActiveDocument ? ActiveView.LastMouseCoords : view.LastMouseCoords);
+            isActive ? _playController : null, ReferenceEquals(view, PointedView) ? _currentTool : null,
+            showsPointedDocument ? _currentHighlight : null,
+            width, height, () => showsPointedDocument ? PointedView.LastMouseCoords : view.LastMouseCoords);
     }
 }
