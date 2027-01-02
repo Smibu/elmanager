@@ -29,6 +29,7 @@ public partial class MainView
 
     private LevelView? _hoveredView;
 
+    internal IReadOnlyList<LevelView> Views => _views;
     private LevelView ActiveView { get; set; }
     private LevelView PointedView => _hoveredView ?? ActiveView;
     private LevelTab ActiveTab => ActiveView.Tab;

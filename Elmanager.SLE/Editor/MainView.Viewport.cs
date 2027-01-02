@@ -266,7 +266,7 @@ public partial class MainView
         }
     }
 
-    private bool DoRenderScene(LevelView view, PixelSize size, float renderScaling)
+    internal bool DoRenderScene(LevelView view, PixelSize size, float renderScaling)
     {
         try
         {

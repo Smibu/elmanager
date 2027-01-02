@@ -44,6 +44,20 @@ jobs:
       - name: Run unit tests
         run: dotnet test Elmanager.SLE.Tests/Elmanager.SLE.Tests.csproj
 
+      - name: Install Mesa
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
+
+      - name: Run headless tests
+        run: dotnet test Elmanager.SLE.HeadlessTests/Elmanager.SLE.HeadlessTests.csproj --logger "console;verbosity=detailed"
+
+      - name: Upload headless test images
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: headless-test-images
+          path: Elmanager.SLE.HeadlessTests/bin/Debug/net11.0/SnapshotOutput
+          if-no-files-found: ignore
+
       - name: Run E2E tests
         run: dotnet test Elmanager.SLE.E2ETests/Elmanager.SLE.E2ETests.csproj
 
